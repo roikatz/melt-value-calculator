@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metal Value Calculator</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --text: #15181d;
+    --muted: #6b7280;
+    --line: #e2e5ea;
+    --field: #ffffff;
+    --field-line: #ccd2da;
+    --accent: #8a6a17;
+    --accent-bg: #f6f0e1;
+    --silver: #5d6b76;
+    --silver-bg: #edf0f3;
+    --warn: #c2410c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #101216;
+      --card: #191c21;
+      --text: #e7eaee;
+      --muted: #949ba6;
+      --line: #282d34;
+      --field: #12151a;
+      --field-line: #343a43;
+      --accent: #d9b458;
+      --accent-bg: #241f12;
+      --silver: #ccd6de;
+      --silver-bg: #1e242a;
+      --warn: #f08a5d;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #101216;
+    --card: #191c21;
+    --text: #e7eaee;
+    --muted: #949ba6;
+    --line: #282d34;
+    --field: #12151a;
+    --field-line: #343a43;
+    --accent: #d9b458;
+    --accent-bg: #241f12;
+    --silver: #ccd6de;
+    --silver-bg: #1e242a;
+    --warn: #f08a5d;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 24px 16px 48px;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .wrap { max-width: 480px; margin: 0 auto; }
+
+  h1 {
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    margin: 0 0 18px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+
+  .label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 7px;
+  }
+
+  .row { margin-bottom: 14px; }
+  .row:last-child { margin-bottom: 0; }
+
+  input[type="number"], select {
+    width: 100%;
+    padding: 11px 12px;
+    font-size: 16px;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--field);
+    border: 1px solid var(--field-line);
+    border-radius: 8px;
+    appearance: none;
+  }
+  input[type="number"]:focus, select:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+    border-color: var(--accent);
+  }
+  input.bad { border-color: var(--warn); }
+
+  .pair { display: flex; gap: 8px; }
+  .pair input { flex: 1 1 auto; min-width: 0; }
+  .pair select { flex: 0 0 106px; width: 106px; }
+
+  .seg { display: flex; gap: 6px; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label {
+    flex: 1;
+    text-align: center;
+    padding: 10px 8px;
+    font-size: 15px;
+    font-weight: 550;
+    color: var(--muted);
+    background: var(--field);
+    border: 1px solid var(--field-line);
+    border-radius: 8px;
+    cursor: pointer;
+    user-select: none;
+  }
+  /* Each tag wears its own metal, so the selected one names the metal twice. */
+  .seg input#m-silver:checked + label {
+    color: var(--silver);
+    background: var(--silver-bg);
+    border-color: var(--silver);
+  }
+  .seg input#m-gold:checked + label {
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-color: var(--accent);
+  }
+  .seg input#m-silver:focus-visible + label { outline: 2px solid var(--silver); outline-offset: 2px; }
+  .seg input#m-gold:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .hint { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .hint.warn { color: var(--warn); }
+
+  button {
+    width: 100%;
+    padding: 11px 12px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  button:disabled { opacity: .55; cursor: default; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* One legend per metal, swapped on the toggle. [hidden] must beat display:flex. */
+  .legend { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 9px; }
+  .legend[hidden] { display: none; }
+  .legend-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-right: 2px;
+  }
+  button.pill {
+    width: auto;
+    padding: 4px 9px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid var(--field-line);
+    border-radius: 999px;
+  }
+  button.pill b {
+    font-weight: 650;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  button.pill[aria-pressed="true"] b { color: inherit; }
+
+  /* Each legend highlights in its own metal, matching the tags. */
+  #karat-legend .pill:hover { border-color: var(--accent); }
+  #karat-legend .pill[aria-pressed="true"] {
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-color: var(--accent);
+  }
+  #silver-legend .pill:hover { border-color: var(--silver); }
+  #silver-legend .pill[aria-pressed="true"] {
+    color: var(--silver);
+    background: var(--silver-bg);
+    border-color: var(--silver);
+  }
+
+  details.card { padding: 0; }
+  summary {
+    padding: 14px 16px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::after {
+    content: "\25BE";
+    color: var(--muted);
+    font-size: 12px;
+    transition: transform .15s;
+  }
+  details[open] summary::after { transform: rotate(180deg); }
+  summary .sub { font-weight: 400; font-size: 12px; color: var(--muted); margin-left: auto; }
+  .market-body { padding: 0 16px 16px; border-top: 1px solid var(--line); }
+  .market-body .row:first-child { margin-top: 14px; }
+  #field-silver.active-field .label { color: var(--silver); }
+  #field-gold.active-field .label { color: var(--accent); }
+
+  .result {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px 16px;
+  }
+  .money { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .money + .money { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .money .cur { font-size: 12px; font-weight: 600; letter-spacing: 0.05em; color: var(--muted); }
+  .money .val {
+    font-size: 30px;
+    font-weight: 620;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    word-break: break-word;
+  }
+  .money .val.empty { color: var(--muted); font-weight: 400; }
+
+  .breakdown {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 13.5px;
+  }
+  .breakdown div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 3px 0;
+  }
+  .breakdown span:first-child { color: var(--muted); }
+  .breakdown span:last-child { font-variant-numeric: tabular-nums; }
+
+  footer { margin-top: 18px; font-size: 12px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Coin &amp; Artifact Metal Value</h1>
+
+  <div class="card">
+    <div class="row">
+      <span class="label" id="metal-label">Metal</span>
+      <div class="seg" role="radiogroup" aria-labelledby="metal-label">
+        <input type="radio" name="metal" id="m-silver" value="silver" checked>
+        <label for="m-silver">Silver</label>
+        <input type="radio" name="metal" id="m-gold" value="gold">
+        <label for="m-gold">Gold</label>
+      </div>
+    </div>
+
+    <div class="row">
+      <label class="label" for="weight">Weight</label>
+      <div class="pair">
+        <input type="number" id="weight" inputmode="decimal" step="any" min="0" placeholder="e.g. 100">
+        <select id="unit" aria-label="Weight unit">
+          <option value="g">grams</option>
+          <option value="ozt">troy oz</option>
+          <option value="dwt">dwt</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <label class="label" for="purity">Purity &mdash; millesimal fineness</label>
+      <input type="number" id="purity" inputmode="decimal" step="any" min="1" max="1000" placeholder="e.g. 935">
+      <div class="hint" id="purity-hint">999 = fine &middot; 935, 925 = sterling-grade silver</div>
+      <div class="legend" id="karat-legend" hidden>
+        <span class="legend-title">Karat</span>
+        <button type="button" class="pill" data-f="999" aria-pressed="false">24K <b>999</b></button>
+        <button type="button" class="pill" data-f="916" aria-pressed="false">22K <b>916</b></button>
+        <button type="button" class="pill" data-f="833" aria-pressed="false">20K <b>833</b></button>
+        <button type="button" class="pill" data-f="750" aria-pressed="false">18K <b>750</b></button>
+        <button type="button" class="pill" data-f="585" aria-pressed="false">14K <b>585</b></button>
+      </div>
+      <div class="legend" id="silver-legend" hidden>
+        <span class="legend-title">Fineness</span>
+        <button type="button" class="pill" data-f="999" aria-pressed="false">Fine <b>999</b></button>
+        <button type="button" class="pill" data-f="958" aria-pressed="false">Britannia <b>958</b></button>
+        <button type="button" class="pill" data-f="935" aria-pressed="false"><b>935</b></button>
+        <button type="button" class="pill" data-f="925" aria-pressed="false">Sterling <b>925</b></button>
+        <button type="button" class="pill" data-f="900" aria-pressed="false">Coin <b>900</b></button>
+        <button type="button" class="pill" data-f="835" aria-pressed="false"><b>835</b></button>
+        <button type="button" class="pill" data-f="800" aria-pressed="false"><b>800</b></button>
+        <button type="button" class="pill" data-f="500" aria-pressed="false"><b>500</b></button>
+        <button type="button" class="pill" data-f="400" aria-pressed="false">40% <b>400</b></button>
+      </div>
+    </div>
+  </div>
+
+  <details class="card" id="market">
+    <summary>Market prices <span class="sub" id="updated">not set yet</span></summary>
+    <div class="market-body">
+      <div class="row" id="field-silver">
+        <label class="label" for="spot-silver">Silver spot &mdash; USD / troy oz</label>
+        <input type="number" id="spot-silver" inputmode="decimal" step="any" min="0" placeholder="e.g. 31.50">
+      </div>
+      <div class="row" id="field-gold">
+        <label class="label" for="spot-gold">Gold spot &mdash; USD / troy oz</label>
+        <input type="number" id="spot-gold" inputmode="decimal" step="any" min="0" placeholder="e.g. 2650">
+      </div>
+      <div class="row">
+        <label class="label" for="fx">USD &rarr; ILS rate</label>
+        <input type="number" id="fx" inputmode="decimal" step="any" min="0" placeholder="e.g. 3.70">
+      </div>
+      <div class="row">
+        <button type="button" id="refresh">Fetch live prices</button>
+        <div class="hint" id="fetch-status">Saved on this device. Fetch live prices, or type them by hand.</div>
+      </div>
+    </div>
+  </details>
+
+  <div class="result">
+    <div class="money">
+      <span class="cur">USD</span>
+      <span class="val empty" id="out-usd">&mdash;</span>
+    </div>
+    <div class="money">
+      <span class="cur">ILS</span>
+      <span class="val empty" id="out-ils">&mdash;</span>
+    </div>
+    <div class="breakdown">
+      <div><span>Pure metal content</span><span id="out-grams">&mdash;</span></div>
+      <div><span>In troy ounces</span><span id="out-ozt">&mdash;</span></div>
+      <div><span>Per gram of pure metal</span><span id="out-pergram">&mdash;</span></div>
+    </div>
+  </div>
+
+  <footer>Melt value of the metal content only &mdash; no numismatic or craft premium.</footer>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var GRAMS_PER_TROY_OZ = 31.1034768;
+  var GRAMS_PER_DWT = 1.55517384;
+  var UNIT_TO_GRAMS = { g: 1, ozt: GRAMS_PER_TROY_OZ, dwt: GRAMS_PER_DWT };
+  var STORE_KEY = "silverGoldCalc.v1";
+
+  // ---- math ------------------------------------------------------------
+  // Pure function: no DOM, no storage. Any field whose inputs are missing
+  // or out of range comes back null, never NaN.
+  function compute(i) {
+    var weight = pos(i.weight);
+    var purity = pos(i.purity) !== null && i.purity <= 1000 ? i.purity : null;
+    var spot = pos(i.spot);
+    var fx = pos(i.fx);
+    var factor = UNIT_TO_GRAMS[i.unit] || 1;
+
+    var pureGrams = weight !== null && purity !== null
+      ? weight * factor * (purity / 1000)
+      : null;
+    var pureOzt = pureGrams !== null ? pureGrams / GRAMS_PER_TROY_OZ : null;
+    var usd = pureOzt !== null && spot !== null ? pureOzt * spot : null;
+    var ils = usd !== null && fx !== null ? usd * fx : null;
+    var usdPerGram = spot !== null ? spot / GRAMS_PER_TROY_OZ : null;
+    var ilsPerGram = usdPerGram !== null && fx !== null ? usdPerGram * fx : null;
+
+    return {
+      pureGrams: pureGrams,
+      pureOzt: pureOzt,
+      usd: usd,
+      ils: ils,
+      usdPerGram: usdPerGram,
+      ilsPerGram: ilsPerGram
+    };
+  }
+
+  function pos(v) {
+    return typeof v === "number" && isFinite(v) && v > 0 ? v : null;
+  }
+
+  function num(el) {
+    var v = parseFloat(el.value);
+    return isFinite(v) ? v : NaN;
+  }
+
+  // ---- formatting ------------------------------------------------------
+  // ILS uses an en-US locale so the layout stays left-to-right; it still
+  // renders the shekel sign.
+  var usdFmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+  var ilsFmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "ILS" });
+  var g3 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  var o4 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+
+  // ---- elements --------------------------------------------------------
+  var el = {};
+  ["weight", "unit", "purity", "purity-hint", "spot-silver", "spot-gold", "fx",
+   "out-usd", "out-ils", "out-grams", "out-ozt", "out-pergram",
+   "field-silver", "field-gold", "market", "updated", "refresh", "fetch-status",
+   "karat-legend", "silver-legend"].forEach(function (id) {
+    el[id] = document.getElementById(id);
+  });
+  var metals = document.querySelectorAll("input[name=metal]");
+  var pills = document.querySelectorAll(".pill");
+
+  // Only finenesses with a real trade name get one; 935, 835, 800 and 500 are
+  // widely stamped or struck but carry no standard name, so they stay bare.
+  // 400 is never hallmarked as a fineness at all -- US coinage is described in
+  // percent -- so it takes the Mint's own term instead.
+  var SILVER_NAMES = {
+    999: "Fine silver",
+    958: "Britannia",
+    925: "Sterling",
+    900: "Coin silver",
+    400: "Silver clad (US)"
+  };
+
+  // Karat is just fineness on a 24ths scale, so derive the label instead of
+  // table-matching: 583 and 585 are both sold as 14K, and 375 reads as 9K
+  // without needing its own legend entry.
+  function karatLabel(fineness) {
+    var k = fineness * 24 / 1000;
+    var nearest = Math.round(k);
+    return nearest >= 1 && nearest <= 24 && Math.abs(k - nearest) <= 0.15
+      ? nearest + "K"
+      : null;
+  }
+
+  function currentMetal() {
+    return document.querySelector("input[name=metal]:checked").value;
+  }
+
+  // ---- storage ---------------------------------------------------------
+  // The timestamp describes the prices only, so it is re-stamped when a price
+  // changes and cleared when none is set -- never by a unit or metal switch.
+  var lastUpdatedAt = null;
+  var lastSource = null;
+
+  function load() {
+    var saved = null;
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (raw) { saved = JSON.parse(raw); }
+    } catch (e) { /* private window, blocked storage, or bad JSON */ }
+    if (!saved || typeof saved !== "object") { return; }
+
+    if (saved.spotSilver > 0) { el["spot-silver"].value = saved.spotSilver; }
+    if (saved.spotGold > 0) { el["spot-gold"].value = saved.spotGold; }
+    if (saved.usdIls > 0) { el.fx.value = saved.usdIls; }
+    if (saved.unit && UNIT_TO_GRAMS[saved.unit]) { el.unit.value = saved.unit; }
+    if (saved.metal === "gold") { document.getElementById("m-gold").checked = true; }
+    if (saved.updatedAt) { lastUpdatedAt = saved.updatedAt; }
+    if (typeof saved.source === "string") { lastSource = saved.source; }
+    showUpdated();
+  }
+
+  function save(pricesChanged) {
+    var payload = {
+      spotSilver: num(el["spot-silver"]),
+      spotGold: num(el["spot-gold"]),
+      usdIls: num(el.fx),
+      unit: el.unit.value,
+      metal: currentMetal()
+    };
+    var anyPrice = false;
+    ["spotSilver", "spotGold", "usdIls"].forEach(function (k) {
+      if (isFinite(payload[k])) { anyPrice = true; } else { delete payload[k]; }
+    });
+
+    if (!anyPrice) {
+      lastUpdatedAt = null;
+      lastSource = null;
+    } else if (pricesChanged) {
+      lastUpdatedAt = new Date().toISOString();
+    }
+    if (lastUpdatedAt) { payload.updatedAt = lastUpdatedAt; }
+    if (lastSource) { payload.source = lastSource; }
+
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(payload));
+    } catch (e) { /* nothing persists, but the page still works */ }
+    showUpdated();
+  }
+
+  function showUpdated() {
+    var d = lastUpdatedAt ? new Date(lastUpdatedAt) : null;
+    el.updated.textContent = d && isFinite(d.getTime())
+      ? "updated " + d.toLocaleString()
+      : "not set yet";
+  }
+
+  // ---- live prices -----------------------------------------------------
+  // Every source below answers with Access-Control-Allow-Origin: *, so these
+  // requests work from a plain file:// page with no server and no API key.
+  //
+  // A feed that returns nonsense is worse than one that fails, so anything
+  // outside these ranges is discarded rather than written into a field.
+  var PLAUSIBLE = { silver: [1, 1000], gold: [100, 50000], fx: [0.5, 20] };
+
+  function plausible(v, range) {
+    return isFinite(v) && v >= range[0] && v <= range[1];
+  }
+
+  function getJson(url) {
+    return fetch(url, { cache: "no-store" }).then(function (r) {
+      if (!r.ok) { throw new Error(url + " responded " + r.status); }
+      return r.json();
+    });
+  }
+
+  // Primary: metals live to the minute, FX refreshed daily.
+  function fetchPrimary() {
+    return Promise.all([
+      getJson("https://api.gold-api.com/price/XAG"),
+      getJson("https://api.gold-api.com/price/XAU"),
+      getJson("https://open.er-api.com/v6/latest/USD")
+    ]).then(function (r) {
+      return {
+        silver: r[0] && r[0].price,
+        gold: r[1] && r[1].price,
+        fx: r[2] && r[2].rates && r[2].rates.ILS,
+        source: "gold-api.com + exchangerate-api.com"
+      };
+    });
+  }
+
+  // Fallback: all three figures in one daily file, on two hosts.
+  function fetchFallback() {
+    return getJson("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json")
+      .catch(function () {
+        return getJson("https://latest.currency-api.pages.dev/v1/currencies/usd.json");
+      })
+      .then(function (d) {
+        var u = (d && d.usd) || {};
+        return {
+          silver: u.xag ? 1 / u.xag : NaN,
+          gold: u.xau ? 1 / u.xau : NaN,
+          fx: u.ils,
+          source: "currency-api" + (d && d.date ? " (" + d.date + ")" : "")
+        };
+      });
+  }
+
+  function round(v, places) {
+    var f = Math.pow(10, places);
+    return Math.round(v * f) / f;
+  }
+
+  function applyQuote(q) {
+    var taken = 0;
+    if (plausible(q.silver, PLAUSIBLE.silver)) { el["spot-silver"].value = round(q.silver, 3); taken++; }
+    if (plausible(q.gold, PLAUSIBLE.gold)) { el["spot-gold"].value = round(q.gold, 2); taken++; }
+    if (plausible(q.fx, PLAUSIBLE.fx)) { el.fx.value = round(q.fx, 4); taken++; }
+    if (!taken) { throw new Error("implausible"); }
+
+    lastSource = q.source;
+    render();
+    save(true);
+    setStatus(taken === 3
+      ? "Live from " + q.source
+      : "Only part of the data came through (" + q.source + ") — check the blank fields.", taken !== 3);
+  }
+
+  function setStatus(text, isWarning) {
+    el["fetch-status"].textContent = text;
+    el["fetch-status"].className = isWarning ? "hint warn" : "hint";
+  }
+
+  function refresh() {
+    el.refresh.disabled = true;
+    setStatus("Fetching…", false);
+    fetchPrimary()
+      .catch(function () { return fetchFallback(); })
+      .then(applyQuote)
+      .catch(function (err) {
+        var junk = err && err.message === "implausible";
+        var kept = anyPrice();
+        setStatus(
+          (junk
+            ? "The price feed returned figures that don't look right"
+            : "Couldn't reach the price sources") +
+          (kept
+            ? " — keeping the saved values below."
+            : " — enter the three values by hand."), true);
+      })
+      .then(function () { el.refresh.disabled = false; });
+  }
+
+  function anyPrice() {
+    return isFinite(num(el["spot-silver"])) || isFinite(num(el["spot-gold"])) || isFinite(num(el.fx));
+  }
+
+  function hoursSinceUpdate() {
+    if (!lastUpdatedAt) { return Infinity; }
+    var t = new Date(lastUpdatedAt).getTime();
+    return isFinite(t) ? (Date.now() - t) / 3600000 : Infinity;
+  }
+
+  // ---- render ----------------------------------------------------------
+  function render() {
+    var metal = currentMetal();
+    var spotEl = metal === "gold" ? el["spot-gold"] : el["spot-silver"];
+
+    el["field-silver"].className = "row" + (metal === "silver" ? " active-field" : "");
+    el["field-gold"].className = "row" + (metal === "gold" ? " active-field" : "");
+
+    var purity = num(el.purity);
+    var purityBad = isFinite(purity) && (purity <= 0 || purity > 1000);
+    el.purity.className = purityBad ? "bad" : "";
+    if (purityBad) {
+      el["purity-hint"].className = "hint warn";
+      el["purity-hint"].textContent =
+        "Fineness runs from 1 to 1000 — sterling is 925, not 92.5 or 0.925.";
+    } else if (isFinite(purity)) {
+      var name = metal === "gold" ? karatLabel(purity) : SILVER_NAMES[purity];
+      el["purity-hint"].className = "hint";
+      el["purity-hint"].textContent =
+        purity + "‰ = " + (purity / 10) + "% pure " + metal +
+        (name ? " · " + name : "");
+    } else {
+      el["purity-hint"].className = "hint";
+      el["purity-hint"].textContent = metal === "gold"
+        ? "Tap a karat below, or type the fineness stamped on the piece."
+        : "Tap a fineness below, or type what's stamped on the piece.";
+    }
+
+    el["karat-legend"].hidden = metal !== "gold";
+    el["silver-legend"].hidden = metal !== "silver";
+    Array.prototype.forEach.call(pills, function (b) {
+      var match = isFinite(purity) && parseFloat(b.getAttribute("data-f")) === purity;
+      b.setAttribute("aria-pressed", match ? "true" : "false");
+    });
+
+    var r = compute({
+      weight: num(el.weight),
+      unit: el.unit.value,
+      purity: purity,
+      spot: num(spotEl),
+      fx: num(el.fx)
+    });
+
+    setMoney(el["out-usd"], r.usd, usdFmt);
+    setMoney(el["out-ils"], r.ils, ilsFmt);
+    el["out-grams"].textContent =
+      r.pureGrams !== null ? g3.format(r.pureGrams) + " g" : "—";
+    el["out-ozt"].textContent =
+      r.pureOzt !== null ? o4.format(r.pureOzt) + " ozt" : "—";
+    el["out-pergram"].textContent = r.usdPerGram === null
+      ? "—"
+      : usdFmt.format(r.usdPerGram) +
+        (r.ilsPerGram !== null ? "  /  " + ilsFmt.format(r.ilsPerGram) : "");
+  }
+
+  function setMoney(node, value, fmt) {
+    if (value === null) {
+      node.textContent = "—";
+      node.className = "val empty";
+    } else {
+      node.textContent = fmt.format(value);
+      node.className = "val";
+    }
+  }
+
+  // ---- wiring ----------------------------------------------------------
+  [el.weight, el.purity].forEach(function (n) {
+    n.addEventListener("input", render);
+  });
+  // A hand-typed price is no longer "live from <source>", so drop the
+  // attribution rather than letting it vouch for a number it did not supply.
+  [el["spot-silver"], el["spot-gold"], el.fx].forEach(function (n) {
+    n.addEventListener("input", function () {
+      lastSource = null;
+      render();
+      save(true);
+      setStatus("Entered by hand and saved on this device.", false);
+    });
+  });
+  el.refresh.addEventListener("click", refresh);
+
+  Array.prototype.forEach.call(pills, function (b) {
+    b.addEventListener("click", function () {
+      el.purity.value = b.getAttribute("data-f");
+      render();
+    });
+  });
+  el.unit.addEventListener("change", function () { render(); save(false); });
+  Array.prototype.forEach.call(metals, function (n) {
+    n.addEventListener("change", function () { render(); save(false); });
+  });
+
+  load();
+  render();
+
+  // Open the market panel when prices have not been entered on this device.
+  if (!isFinite(num(el.fx)) || (!isFinite(num(el["spot-silver"])) && !isFinite(num(el["spot-gold"])))) {
+    el.market.open = true;
+  }
+
+  // Fetch on open only when there is nothing usable cached, or the cache has
+  // gone stale. Fresh saved prices are left alone, so reopening the page does
+  // not depend on the network.
+  if (!anyPrice() || hoursSinceUpdate() > 12) {
+    refresh();
+  } else if (lastSource) {
+    setStatus("Live from " + lastSource + ", saved on this device.", false);
+  } else {
+    setStatus("Entered by hand and saved on this device.", false);
+  }
+
+  // Exposed for console spot-checks of the arithmetic.
+  window.__melt = { compute: compute, GRAMS_PER_TROY_OZ: GRAMS_PER_TROY_OZ };
+})();
+</script>
+</body>
+</html>
