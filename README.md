@@ -8,10 +8,13 @@ The whole app is one file, `index.html`. It needs no build, no install and no se
 
 1. Open `index.html` in a browser.
 2. Choose **Silver** or **Gold**.
-3. Enter the **weight** and pick the unit: grams, troy ounces or pennyweight (dwt).
-4. Enter the **purity** as millesimal fineness, such as `925` or `750`, or tap a value in the legend under the field.
+3. Enter the **weight** of one piece and pick the unit: grams, troy ounces or pennyweight (dwt).
+4. If you have several identical pieces (say, 2 sovereigns), set **Quantity** with the − / + buttons. The totals cover all of them, and a "Per piece" row shows the value of one.
+5. Enter the **purity** as millesimal fineness, such as `925` or `750`, or tap a value in the legend under the field.
 
 The USD and ILS values update as you type. Underneath, the page shows the pure metal content in grams and troy ounces, the price per gram of pure metal, and the USD→ILS rate used together with when it was synced and where from (or "Typed by hand").
+
+The button next to the title switches between **Auto** (follow the device's light/dark setting), **Light** and **Dark**. The choice is remembered in that browser.
 
 ### Market prices
 

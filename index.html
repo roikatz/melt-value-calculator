@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metal Value Calculator</title>
+<script>
+  // Apply a saved light/dark choice before first paint, so the page never
+  // flashes the device theme first. No saved choice means follow the device.
+  try {
+    var t = localStorage.getItem("silverGoldCalc.theme");
+    if (t === "light" || t === "dark") { document.documentElement.setAttribute("data-theme", t); }
+  } catch (e) { /* storage blocked: follow the device */ }
+</script>
 <style>
   :root {
     --bg: #f4f5f7;
@@ -18,9 +26,12 @@
     --silver: #5d6b76;
     --silver-bg: #edf0f3;
     --warn: #c2410c;
+    /* Native parts (the unit dropdown, number spinners) follow this too. */
+    color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
+      color-scheme: dark;
       --bg: #101216;
       --card: #191c21;
       --text: #e7eaee;
@@ -36,6 +47,7 @@
     }
   }
   :root[data-theme="dark"] {
+    color-scheme: dark;
     --bg: #101216;
     --card: #191c21;
     --text: #e7eaee;
@@ -63,12 +75,38 @@
 
   .wrap { max-width: 480px; margin: 0 auto; }
 
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
   h1 {
     font-size: 19px;
     font-weight: 650;
     letter-spacing: -0.01em;
-    margin: 0 0 18px;
+    margin: 0;
   }
+
+  /* Overrides the full-width app button style. */
+  button.theme-btn {
+    width: auto;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    font-size: 13px;
+    font-weight: 550;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+  }
+  button.theme-btn:hover { color: var(--text); border-color: var(--field-line); }
+  button.theme-btn svg { width: 15px; height: 15px; flex: none; }
 
   .card {
     background: var(--card);
@@ -108,6 +146,24 @@
     border-color: var(--accent);
   }
   input.bad { border-color: var(--warn); }
+
+  .qty { display: flex; align-items: center; gap: 6px; }
+  .qty input { width: 64px; flex: none; text-align: center; }
+  .qty .hint { margin: 0 0 0 6px; }
+  /* Overrides the full-width app button style. */
+  button.step {
+    width: 42px;
+    height: 44px;
+    flex: none;
+    padding: 0;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--text);
+    background: var(--field);
+    border: 1px solid var(--field-line);
+  }
+  button.step:hover { border-color: var(--muted); }
 
   .pair { display: flex; gap: 8px; }
   .pair input { flex: 1 1 auto; min-width: 0; }
@@ -196,6 +252,10 @@
   }
   button.pill[aria-pressed="true"] b { color: inherit; }
 
+  /* Each legend's text is its own metal; the pressed pill adds fill and border. */
+  #karat-legend .pill, #karat-legend .pill b { color: var(--accent); }
+  #silver-legend .pill, #silver-legend .pill b { color: var(--silver); }
+
   /* Each legend highlights in its own metal, matching the tags. */
   #karat-legend .pill:hover { border-color: var(--accent); }
   #karat-legend .pill[aria-pressed="true"] {
@@ -260,6 +320,7 @@
     border-top: 1px solid var(--line);
     font-size: 13.5px;
   }
+  .breakdown div[hidden] { display: none; }
   .breakdown div {
     display: flex;
     justify-content: space-between;
@@ -275,7 +336,10 @@
 <body>
 <div class="wrap">
 
-  <h1>Coin &amp; Artifact Metal Value</h1>
+  <header class="top">
+    <h1>Coin &amp; Artifact Metal Value</h1>
+    <button type="button" class="theme-btn" id="theme-btn"><span id="theme-icon"></span><span id="theme-name">Auto</span></button>
+  </header>
 
   <div class="card">
     <div class="row">
@@ -319,6 +383,16 @@
           <option value="ozt">troy oz</option>
           <option value="dwt">dwt</option>
         </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <label class="label" for="qty">Quantity</label>
+      <div class="qty">
+        <button type="button" class="step" id="qty-down" aria-label="One fewer piece">&minus;</button>
+        <input type="number" id="qty" inputmode="numeric" step="1" min="1" value="1">
+        <button type="button" class="step" id="qty-up" aria-label="One more piece">+</button>
+        <span class="hint" id="qty-hint">Weight is for one piece.</span>
       </div>
     </div>
 
@@ -374,14 +448,15 @@
 
   <div class="result">
     <div class="money">
-      <span class="cur">USD</span>
+      <span class="cur" id="cur-usd">USD</span>
       <span class="val empty" id="out-usd">&mdash;</span>
     </div>
     <div class="money">
-      <span class="cur">ILS</span>
+      <span class="cur" id="cur-ils">ILS</span>
       <span class="val empty" id="out-ils">&mdash;</span>
     </div>
     <div class="breakdown">
+      <div id="row-each" hidden><span>Per piece</span><span id="out-each">&mdash;</span></div>
       <div><span>Pure metal content</span><span id="out-grams">&mdash;</span></div>
       <div><span>In troy ounces</span><span id="out-ozt">&mdash;</span></div>
       <div><span>Per gram of pure metal</span><span id="out-pergram">&mdash;</span></div>
@@ -405,16 +480,19 @@
 
   // ---- math ------------------------------------------------------------
   // Pure function: no DOM, no storage. Any field whose inputs are missing
-  // or out of range comes back null, never NaN.
+  // or out of range comes back null, never NaN. Weight is for one piece;
+  // quantity (a whole number, 1 when omitted) multiplies it, and the
+  // per-gram prices are unaffected.
   function compute(i) {
     var weight = pos(i.weight);
     var purity = pos(i.purity) !== null && i.purity <= 1000 ? i.purity : null;
     var spot = pos(i.spot);
     var fx = pos(i.fx);
     var factor = UNIT_TO_GRAMS[i.unit] || 1;
+    var qty = i.quantity === undefined ? 1 : validQty(i.quantity);
 
-    var pureGrams = weight !== null && purity !== null
-      ? weight * factor * (purity / 1000)
+    var pureGrams = weight !== null && purity !== null && qty !== null
+      ? weight * factor * (purity / 1000) * qty
       : null;
     var pureOzt = pureGrams !== null ? pureGrams / GRAMS_PER_TROY_OZ : null;
     var usd = pureOzt !== null && spot !== null ? pureOzt * spot : null;
@@ -423,13 +501,20 @@
     var ilsPerGram = usdPerGram !== null && fx !== null ? usdPerGram * fx : null;
 
     return {
+      quantity: qty,
       pureGrams: pureGrams,
       pureOzt: pureOzt,
       usd: usd,
       ils: ils,
+      usdEach: usd !== null ? usd / qty : null,
+      ilsEach: ils !== null ? ils / qty : null,
       usdPerGram: usdPerGram,
       ilsPerGram: ilsPerGram
     };
+  }
+
+  function validQty(v) {
+    return typeof v === "number" && isFinite(v) && v >= 1 && Math.floor(v) === v ? v : null;
   }
 
   function pos(v) {
@@ -453,6 +538,7 @@
   var el = {};
   ["weight", "unit", "purity", "purity-hint", "spot-silver", "spot-gold", "fx",
    "out-usd", "out-ils", "out-grams", "out-ozt", "out-pergram", "out-fx", "out-fxsync",
+   "qty", "qty-down", "qty-up", "qty-hint", "row-each", "out-each", "cur-usd", "cur-ils",
    "field-silver", "field-gold", "market", "updated", "refresh", "fetch-status",
    "karat-legend", "silver-legend"].forEach(function (id) {
     el[id] = document.getElementById(id);
@@ -721,13 +807,34 @@
       b.setAttribute("aria-pressed", match ? "true" : "false");
     });
 
+    // An empty quantity field means one piece; anything else must be a
+    // whole number of at least 1.
+    var qtyRaw = el.qty.value.trim() === "" ? 1 : num(el.qty);
+    var qtyBad = validQty(qtyRaw) === null;
+    var many = !qtyBad && qtyRaw > 1;
+    el.qty.className = qtyBad ? "bad" : "";
+    el["qty-hint"].className = qtyBad ? "hint warn" : "hint";
+    el["qty-hint"].textContent = qtyBad
+      ? "Use a whole number, 1 or more."
+      : "Weight is for one piece.";
+    el["qty-down"].disabled = !qtyBad && qtyRaw <= 1;
+
     var r = compute({
       weight: num(el.weight),
       unit: el.unit.value,
       purity: purity,
+      quantity: qtyRaw,
       spot: num(spotEl),
       fx: num(el.fx)
     });
+
+    el["cur-usd"].textContent = many ? "USD · " + qtyRaw + " pieces" : "USD";
+    el["cur-ils"].textContent = many ? "ILS · " + qtyRaw + " pieces" : "ILS";
+    el["row-each"].hidden = !many;
+    el["out-each"].textContent = r.usdEach === null
+      ? "—"
+      : usdFmt.format(r.usdEach) +
+        (r.ilsEach !== null ? "  /  " + ilsFmt.format(r.ilsEach) : "");
 
     setMoney(el["out-usd"], r.usd, usdFmt);
     setMoney(el["out-ils"], r.ils, ilsFmt);
@@ -765,9 +872,17 @@
   }
 
   // ---- wiring ----------------------------------------------------------
-  [el.weight, el.purity].forEach(function (n) {
+  [el.weight, el.purity, el.qty].forEach(function (n) {
     n.addEventListener("input", render);
   });
+
+  function stepQty(delta) {
+    var q = validQty(el.qty.value.trim() === "" ? 1 : num(el.qty)) || 1;
+    el.qty.value = Math.max(1, q + delta);
+    render();
+  }
+  el["qty-down"].addEventListener("click", function () { stepQty(-1); });
+  el["qty-up"].addEventListener("click", function () { stepQty(1); });
   // A hand-typed price is no longer "live from <source>", so drop the
   // attribution rather than letting it vouch for a number it did not supply.
   [el["spot-silver"], el["spot-gold"], el.fx].forEach(function (n) {
@@ -794,6 +909,54 @@
   Array.prototype.forEach.call(metals, function (n) {
     n.addEventListener("change", function () { render(); save(false); });
   });
+
+  // ---- theme -----------------------------------------------------------
+  // Auto follows the device; Light and Dark override it via data-theme. The
+  // <head> script applies a saved choice before first paint (it repeats this
+  // key), and this keeps the button in step with it.
+  var THEME_KEY = "silverGoldCalc.theme";
+  var THEMES = ["auto", "light", "dark"];
+  var THEME_NAMES = { auto: "Auto", light: "Light", dark: "Dark" };
+  var THEME_ICONS = {
+    auto: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg>',
+    light: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="currentColor"/><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3.05 3.05l1.13 1.13M11.82 11.82l1.13 1.13M3.05 12.95l1.13-1.13M11.82 4.18l1.13-1.13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    dark: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 10.2A6 6 0 0 1 5.8 2.5a6 6 0 1 0 7.7 7.7z" fill="currentColor"/></svg>'
+  };
+  var themeBtn = document.getElementById("theme-btn");
+
+  function currentTheme() {
+    var t = document.documentElement.getAttribute("data-theme");
+    return t === "light" || t === "dark" ? t : "auto";
+  }
+
+  function nextTheme(t) {
+    return THEMES[(THEMES.indexOf(t) + 1) % THEMES.length];
+  }
+
+  function showTheme() {
+    var t = currentTheme();
+    var next = THEME_NAMES[nextTheme(t)];
+    document.getElementById("theme-icon").innerHTML = THEME_ICONS[t];
+    document.getElementById("theme-name").textContent = THEME_NAMES[t];
+    themeBtn.setAttribute("aria-label", "Theme: " + THEME_NAMES[t] +
+      (t === "auto" ? ", following your device" : "") + ". Switch to " + next + ".");
+    themeBtn.title = (t === "auto" ? "Following your device. " : "") + "Tap for " + next + ".";
+  }
+
+  themeBtn.addEventListener("click", function () {
+    var t = nextTheme(currentTheme());
+    if (t === "auto") {
+      document.documentElement.removeAttribute("data-theme");
+    } else {
+      document.documentElement.setAttribute("data-theme", t);
+    }
+    try {
+      if (t === "auto") { localStorage.removeItem(THEME_KEY); }
+      else { localStorage.setItem(THEME_KEY, t); }
+    } catch (e) { /* the choice lasts until the page is closed */ }
+    showTheme();
+  });
+  showTheme();
 
   load();
   render();

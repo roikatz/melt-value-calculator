@@ -10,7 +10,7 @@ A melt-value calculator for silver and gold coins and artifacts. You enter weigh
 
 - Open `index.html` directly (`start index.html`). It must keep working from `file://`, including live price fetching.
 - Preview server: `.claude/launch.json` defines `static` (`python -m http.server 8765`). Open `http://localhost:8765/index.html`.
-- There are no tests. To check the math, call the pure function the page exposes, in the browser console: `window.__melt.compute({weight, unit, purity, spot, fx})`.
+- There are no tests. To check the math, call the pure function the page exposes, in the browser console: `window.__melt.compute({weight, unit, purity, spot, fx, quantity})`.
 - Regression values (silver, 100 g, 935‰, spot 31.50, rate 3.70): pure 93.5 g = 3.0061 ozt → **$94.69 / ₪350.36**. 1 ozt at 999‰ with the same spot → $31.47. This catches a doubled troy-ounce conversion.
 
 ## Domain rules the code depends on
@@ -21,7 +21,7 @@ A melt-value calculator for silver and gold coins and artifacts. You enter weigh
 
 ## Script structure (`index.html`, sections marked `// ---- name ----`)
 
-- **math**: `compute()` is pure, with no DOM and no storage. Any output whose inputs are missing or invalid comes back `null`, never `NaN`; `render()` shows `—` for `null`.
+- **math**: `compute()` is pure, with no DOM and no storage. Any output whose inputs are missing or invalid comes back `null`, never `NaN`; `render()` shows `—` for `null`. Weight is for **one piece**; `quantity` (a whole number ≥ 1, defaulting to 1 when omitted) multiplies the content and value, and `usdEach`/`ilsEach` give one piece's value. An empty quantity field means 1; a fraction, 0 or a negative number is rejected with a warning, not rounded. Quantity is not saved.
 - **storage**: one `localStorage` key, `silverGoldCalc.v1`. Every read and write is in `try/catch` so the page still works with storage blocked or corrupt JSON. `updatedAt` describes the prices only: `save(true)` is called for price edits and fetches, `save(false)` for metal or unit changes. Editing a price by hand clears `lastSource` so the status line never credits a feed for a typed value.
 - **exchange-rate stamp**: the USD→ILS rate has its own `fxAt` / `fxFrom` (saved as `fxAt`, `fxFrom`), shown in the results as "USD → ILS rate used" and "Rate synced". Only a fetch that supplies the rate, or a hand edit of the rate field, changes them. `fxFrom` is `null` for a typed rate. Data saved before these fields existed falls back to the shared `updatedAt`/`source` in `load()`.
 - **live prices**:
@@ -42,8 +42,9 @@ Gold uses `#karat-legend` and silver uses `#silver-legend`. Both use `.pill` but
 
 ## Styling conventions
 
-- Colours are tokens declared in three blocks: bare `:root` (light), `@media (prefers-color-scheme: dark)` guarded by `:root:not([data-theme="light"])`, and `:root[data-theme="dark"]`. A new token must be added to all three.
-- Gold uses `--accent` / `--accent-bg`; silver uses `--silver` / `--silver-bg`. The metal toggle, the active spot-price label and the legend highlights all follow the selected metal's colour.
+- Colours are tokens declared in three blocks: bare `:root` (light), `@media (prefers-color-scheme: dark)` guarded by `:root:not([data-theme="light"])`, and `:root[data-theme="dark"]`. A new token must be added to all three. Each block also sets `color-scheme` so native controls match.
+- The header's theme button cycles Auto → Light → Dark by setting or removing `data-theme` on `<html>`, saved under its own key `silverGoldCalc.theme` (Auto removes it). A small script in `<head>` applies the saved choice before first paint; it repeats the key, so keep the two in step.
+- Gold uses `--accent` / `--accent-bg`; silver uses `--silver` / `--silver-bg`. The metal toggle, the active spot-price label, each legend's pill text and the pressed-pill highlight all use that metal's colour.
 - The coin icons on the metal toggle are inline SVG with fixed metal colours (they don't follow the theme tokens). Each has its own gradient id (`coin-silver`, `coin-gold`); ids must stay unique in the page.
 - `.legend[hidden] { display: none; }` is required because `.legend` sets `display: flex`, which otherwise overrides the `hidden` attribute.
 - The JavaScript is plain ES5-style (`var`, `function`). The only external requests are the price feeds.
