@@ -11,7 +11,7 @@ The whole app is one file, `index.html`. It needs no build, no install and no se
 3. Enter the **weight** and pick the unit: grams, troy ounces or pennyweight (dwt).
 4. Enter the **purity** as millesimal fineness, such as `925` or `750`, or tap a value in the legend under the field.
 
-The USD and ILS values update as you type. Underneath, the page shows the pure metal content in grams and troy ounces, and the price per gram of pure metal.
+The USD and ILS values update as you type. Underneath, the page shows the pure metal content in grams and troy ounces, the price per gram of pure metal, and the USD→ILS rate used together with when it was synced and where from (or "Typed by hand").
 
 ### Market prices
 
@@ -33,11 +33,11 @@ Purity is entered as **parts per thousand**. Sterling silver is `925`, not `92.5
 
 **Gold:**
 
-| Karat | 24K | 22K | 20K | 18K | 14K |
-|---|---|---|---|---|---|
-| Fineness | 999 | 916 | 833 | 750 | 585 |
+| Karat | 24K | 22K | Coin gold | 20K | 18K | 14K |
+|---|---|---|---|---|---|---|
+| Fineness | 999 | 916 | 900 | 833 | 750 | 585 |
 
-Karat is worked out from the fineness, so values not in the table are named too: 583 reads as 14K, 417 as 10K and 375 as 9K.
+Karat is worked out from the fineness, so values not in the table are named too: 583 reads as 14K, 417 as 10K and 375 as 9K. 900 falls between karats (21.6K); it's the "coin gold" standard of pre-1933 US gold and Latin Monetary Union coins.
 
 **Silver:**
 

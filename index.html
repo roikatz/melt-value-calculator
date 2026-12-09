@@ -117,7 +117,10 @@
   .seg input { position: absolute; opacity: 0; pointer-events: none; }
   .seg label {
     flex: 1;
-    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
     padding: 10px 8px;
     font-size: 15px;
     font-weight: 550;
@@ -141,6 +144,11 @@
   }
   .seg input#m-silver:focus-visible + label { outline: 2px solid var(--silver); outline-offset: 2px; }
   .seg input#m-gold:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* The coins are drawn in their real metal colours in every theme; the
+     unselected one is muted so the active metal still reads first. */
+  .coin { width: 18px; height: 18px; flex: none; }
+  .seg input:not(:checked) + label .coin { opacity: .55; }
 
   .hint { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
   .hint.warn { color: var(--warn); }
@@ -258,8 +266,8 @@
     gap: 12px;
     padding: 3px 0;
   }
-  .breakdown span:first-child { color: var(--muted); }
-  .breakdown span:last-child { font-variant-numeric: tabular-nums; }
+  .breakdown span:first-child { color: var(--muted); white-space: nowrap; }
+  .breakdown span:last-child { font-variant-numeric: tabular-nums; text-align: right; }
 
   footer { margin-top: 18px; font-size: 12px; color: var(--muted); text-align: center; }
 </style>
@@ -274,9 +282,31 @@
       <span class="label" id="metal-label">Metal</span>
       <div class="seg" role="radiogroup" aria-labelledby="metal-label">
         <input type="radio" name="metal" id="m-silver" value="silver" checked>
-        <label for="m-silver">Silver</label>
+        <label for="m-silver">
+          <svg class="coin" viewBox="0 0 20 20" aria-hidden="true">
+            <defs>
+              <radialGradient id="coin-silver" cx="35%" cy="30%" r="75%">
+                <stop offset="0" stop-color="#ffffff"/>
+                <stop offset=".45" stop-color="#cfd6dc"/>
+                <stop offset="1" stop-color="#8b959e"/>
+              </radialGradient>
+            </defs>
+            <circle cx="10" cy="10" r="9" fill="url(#coin-silver)" stroke="#6f7a84" stroke-width="1"/>
+            <circle cx="10" cy="10" r="6.2" fill="none" stroke="#7f8a94" stroke-width=".8" stroke-dasharray="1 1.1"/>
+          </svg>Silver</label>
         <input type="radio" name="metal" id="m-gold" value="gold">
-        <label for="m-gold">Gold</label>
+        <label for="m-gold">
+          <svg class="coin" viewBox="0 0 20 20" aria-hidden="true">
+            <defs>
+              <radialGradient id="coin-gold" cx="35%" cy="30%" r="75%">
+                <stop offset="0" stop-color="#fff4c2"/>
+                <stop offset=".45" stop-color="#e6b93f"/>
+                <stop offset="1" stop-color="#a57414"/>
+              </radialGradient>
+            </defs>
+            <circle cx="10" cy="10" r="9" fill="url(#coin-gold)" stroke="#8a5f0e" stroke-width="1"/>
+            <circle cx="10" cy="10" r="6.2" fill="none" stroke="#9c6d13" stroke-width=".8" stroke-dasharray="1 1.1"/>
+          </svg>Gold</label>
       </div>
     </div>
 
@@ -300,6 +330,7 @@
         <span class="legend-title">Karat</span>
         <button type="button" class="pill" data-f="999" aria-pressed="false">24K <b>999</b></button>
         <button type="button" class="pill" data-f="916" aria-pressed="false">22K <b>916</b></button>
+        <button type="button" class="pill" data-f="900" aria-pressed="false">Coin <b>900</b></button>
         <button type="button" class="pill" data-f="833" aria-pressed="false">20K <b>833</b></button>
         <button type="button" class="pill" data-f="750" aria-pressed="false">18K <b>750</b></button>
         <button type="button" class="pill" data-f="585" aria-pressed="false">14K <b>585</b></button>
@@ -354,6 +385,8 @@
       <div><span>Pure metal content</span><span id="out-grams">&mdash;</span></div>
       <div><span>In troy ounces</span><span id="out-ozt">&mdash;</span></div>
       <div><span>Per gram of pure metal</span><span id="out-pergram">&mdash;</span></div>
+      <div><span>USD &rarr; ILS rate used</span><span id="out-fx">&mdash;</span></div>
+      <div><span>Rate synced</span><span id="out-fxsync">&mdash;</span></div>
     </div>
   </div>
 
@@ -419,7 +452,7 @@
   // ---- elements --------------------------------------------------------
   var el = {};
   ["weight", "unit", "purity", "purity-hint", "spot-silver", "spot-gold", "fx",
-   "out-usd", "out-ils", "out-grams", "out-ozt", "out-pergram",
+   "out-usd", "out-ils", "out-grams", "out-ozt", "out-pergram", "out-fx", "out-fxsync",
    "field-silver", "field-gold", "market", "updated", "refresh", "fetch-status",
    "karat-legend", "silver-legend"].forEach(function (id) {
     el[id] = document.getElementById(id);
@@ -438,6 +471,9 @@
     900: "Coin silver",
     400: "Silver clad (US)"
   };
+
+  // Gold standards that fall between karats, so karatLabel() gives no name.
+  var GOLD_NAMES = { 900: "Coin gold (21.6K)" };
 
   // Karat is just fineness on a 24ths scale, so derive the label instead of
   // table-matching: 583 and 585 are both sold as 14K, and 375 reads as 9K
@@ -460,6 +496,12 @@
   var lastUpdatedAt = null;
   var lastSource = null;
 
+  // The exchange rate keeps its own stamp, so a hand edit to a metal price
+  // never re-dates a rate that was fetched earlier. fxFrom is the source
+  // name, or null when the rate was typed by hand.
+  var fxAt = null;
+  var fxFrom = null;
+
   function load() {
     var saved = null;
     try {
@@ -475,6 +517,17 @@
     if (saved.metal === "gold") { document.getElementById("m-gold").checked = true; }
     if (saved.updatedAt) { lastUpdatedAt = saved.updatedAt; }
     if (typeof saved.source === "string") { lastSource = saved.source; }
+    if (saved.fxAt) {
+      fxAt = saved.fxAt;
+      fxFrom = typeof saved.fxFrom === "string" ? saved.fxFrom : null;
+    } else if (saved.usdIls > 0 && saved.updatedAt) {
+      // Saved before the rate had its own stamp: the shared one is the best
+      // there is, and the shared source says which feed it came from.
+      fxAt = saved.updatedAt;
+      fxFrom = /exchangerate-api/.test(saved.source || "") ? "exchangerate-api.com"
+        : /currency-api/.test(saved.source || "") ? "currency-api"
+        : null;
+    }
     showUpdated();
   }
 
@@ -499,6 +552,10 @@
     }
     if (lastUpdatedAt) { payload.updatedAt = lastUpdatedAt; }
     if (lastSource) { payload.source = lastSource; }
+
+    if (!isFinite(payload.usdIls)) { fxAt = null; fxFrom = null; }
+    if (fxAt) { payload.fxAt = fxAt; }
+    if (fxFrom) { payload.fxFrom = fxFrom; }
 
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(payload));
@@ -543,6 +600,7 @@
         silver: r[0] && r[0].price,
         gold: r[1] && r[1].price,
         fx: r[2] && r[2].rates && r[2].rates.ILS,
+        fxFrom: "exchangerate-api.com",
         source: "gold-api.com + exchangerate-api.com"
       };
     });
@@ -560,6 +618,7 @@
           silver: u.xag ? 1 / u.xag : NaN,
           gold: u.xau ? 1 / u.xau : NaN,
           fx: u.ils,
+          fxFrom: "currency-api",
           source: "currency-api" + (d && d.date ? " (" + d.date + ")" : "")
         };
       });
@@ -574,7 +633,12 @@
     var taken = 0;
     if (plausible(q.silver, PLAUSIBLE.silver)) { el["spot-silver"].value = round(q.silver, 3); taken++; }
     if (plausible(q.gold, PLAUSIBLE.gold)) { el["spot-gold"].value = round(q.gold, 2); taken++; }
-    if (plausible(q.fx, PLAUSIBLE.fx)) { el.fx.value = round(q.fx, 4); taken++; }
+    if (plausible(q.fx, PLAUSIBLE.fx)) {
+      el.fx.value = round(q.fx, 4);
+      fxAt = new Date().toISOString();
+      fxFrom = q.fxFrom;
+      taken++;
+    }
     if (!taken) { throw new Error("implausible"); }
 
     lastSource = q.source;
@@ -636,7 +700,9 @@
       el["purity-hint"].textContent =
         "Fineness runs from 1 to 1000 — sterling is 925, not 92.5 or 0.925.";
     } else if (isFinite(purity)) {
-      var name = metal === "gold" ? karatLabel(purity) : SILVER_NAMES[purity];
+      var name = metal === "gold"
+        ? karatLabel(purity) || GOLD_NAMES[purity]
+        : SILVER_NAMES[purity];
       el["purity-hint"].className = "hint";
       el["purity-hint"].textContent =
         purity + "‰ = " + (purity / 10) + "% pure " + metal +
@@ -673,6 +739,19 @@
       ? "—"
       : usdFmt.format(r.usdPerGram) +
         (r.ilsPerGram !== null ? "  /  " + ilsFmt.format(r.ilsPerGram) : "");
+
+    var fx = num(el.fx);
+    var fxValid = pos(fx) !== null;
+    el["out-fx"].textContent = fxValid ? "₪" + fx.toFixed(4) + " per $1" : "—";
+    var when = fxAt ? new Date(fxAt) : null;
+    el["out-fxsync"].textContent = fxValid && when && isFinite(when.getTime())
+      ? (fxFrom ? "" : "Typed by hand · ") + whenFmt(when) + (fxFrom ? " · " + fxFrom : "")
+      : "—";
+  }
+
+  function whenFmt(d) {
+    return d.toLocaleString(undefined,
+      { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   }
 
   function setMoney(node, value, fmt) {
@@ -694,6 +773,10 @@
   [el["spot-silver"], el["spot-gold"], el.fx].forEach(function (n) {
     n.addEventListener("input", function () {
       lastSource = null;
+      if (n === el.fx) {
+        fxAt = new Date().toISOString();
+        fxFrom = null;
+      }
       render();
       save(true);
       setStatus("Entered by hand and saved on this device.", false);
