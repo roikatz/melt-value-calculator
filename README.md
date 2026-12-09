@@ -4,6 +4,8 @@ A single-page calculator for the metal value of a silver or gold coin or artifac
 
 The whole app is one file, `index.html`. It needs no build, no install and no server, and you can open it straight from disk.
 
+**Use it online:** https://roikatz.github.io/melt-value-calculator/ (on a phone, add it to the home screen).
+
 ## Using it
 
 1. Open `index.html` in a browser.
@@ -66,3 +68,7 @@ python -m http.server 8765
 Then open `http://localhost:8765/index.html`.
 
 Architecture notes, invariants and test values are in [CLAUDE.md](CLAUDE.md).
+
+## License
+
+[MIT](LICENSE)
