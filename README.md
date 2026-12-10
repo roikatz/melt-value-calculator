@@ -14,7 +14,17 @@ The whole app is one file, `index.html`. It needs no build, no install and no se
 4. If you have several identical pieces (say, 2 sovereigns), set **Quantity** with the − / + buttons. The totals cover all of them, and a "Per piece" row shows the value of one.
 5. Enter the **purity** as millesimal fineness, such as `925` or `750`, or tap a value in the legend under the field.
 
+6. Optionally give it a **name** and tap **Add to lot**.
+
 The USD and ILS values update as you type. Underneath, the page shows the pure metal content in grams and troy ounces, the price per gram of pure metal, and the USD→ILS rate used together with when it was synced and where from (or "Typed by hand").
+
+### The Lot tab
+
+The **Lot** tab collects several pieces, silver and gold mixed, and shows the melt total in $ and ₪ plus the pure gold and silver content. The lot is saved on the device and re-priced whenever prices update.
+
+- Tap a line to load it back into the calculator and change it (the button becomes **Update in lot**). Tap **×** to remove it; **Undo** brings it back.
+- **Offer at** shows a percentage of the melt total, for example what a dealer pays (97 %) or an asking price (108 %). It is a separate line; the melt total itself never includes a premium.
+- **Copy summary** copies the lot as plain text, ready to paste into WhatsApp or a post.
 
 The button next to the title switches between **Auto** (follow the device's light/dark setting), **Light** and **Dark**. The choice is remembered in that browser.
 

@@ -4,24 +4,25 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A melt-value calculator for silver and gold coins and artifacts. You enter weight, unit and fineness; it applies the spot price and the USD→ILS rate and shows the value in USD and ILS. The whole app is `index.html`: inline CSS, HTML and one IIFE `<script>`. There is no build step, no dependencies, no package manager, no linter and no test suite.
+A melt-value calculator for silver and gold coins and artifacts. You enter weight, unit and fineness; it applies the spot price and the USD→ILS rate and shows the value in USD and ILS. A second tab, **Lot**, collects several pieces (mixed silver and gold) and totals them. The whole app is `index.html`: inline CSS, HTML and one IIFE `<script>`. There is no build step, no dependencies, no package manager, no linter and no test suite.
 
 ## Running and checking
 
 - Open `index.html` directly (`start index.html`). It must keep working from `file://`, including live price fetching.
 - Preview server: `.claude/launch.json` defines `static` (`python -m http.server 8765`). Open `http://localhost:8765/index.html`.
-- There are no tests. To check the math, call the pure function the page exposes, in the browser console: `window.__melt.compute({weight, unit, purity, spot, fx, quantity})`.
+- There are no tests. To check the math, call the pure function the page exposes, in the browser console: `window.__melt.compute({weight, unit, purity, spot, fx, quantity})`, and for a lot `window.__melt.lotTotals(items, {silver, gold, fx})`.
 - Regression values (silver, 100 g, 935‰, spot 31.50, rate 3.70): pure 93.5 g = 3.0061 ozt → **$94.69 / ₪350.36**. 1 ozt at 999‰ with the same spot → $31.47. This catches a doubled troy-ounce conversion.
 
 ## Domain rules the code depends on
 
 - Spot prices are **USD per troy ounce** (31.1034768 g). Weight units are g, ozt and dwt (1.55517384 g).
 - Purity is **millesimal fineness, 1–1000**. It is never a fraction or a percent: values outside that range are rejected, not reinterpreted.
-- Melt value only. The app adds no numismatic or dealer premium.
+- Melt value only. The app adds no numismatic or dealer premium. The one exception is the lot's "Offer at" line: a plain percentage (50–150 %, default 100) of the melt total, always shown as its own labelled line and never folded into the melt figures.
 
 ## Script structure (`index.html`, sections marked `// ---- name ----`)
 
 - **math**: `compute()` is pure, with no DOM and no storage. Any output whose inputs are missing or invalid comes back `null`, never `NaN`; `render()` shows `—` for `null`. Weight is for **one piece**; `quantity` (a whole number ≥ 1, defaulting to 1 when omitted) multiplies the content and value, and `usdEach`/`ilsEach` give one piece's value. An empty quantity field means 1; a fraction, 0 or a negative number is rejected with a warning, not rounded. Quantity is not saved.
+- **math, lot**: `lotTotals()` is pure too and prices each line through `compute()`. A money total is `null` as soon as any line can't be priced (its metal's spot or the rate is missing), so a partial sum never passes for the whole lot; `unpriced` lists the metals that blocked it.
 - **storage**: one `localStorage` key, `silverGoldCalc.v1`. Every read and write is in `try/catch` so the page still works with storage blocked or corrupt JSON. `updatedAt` describes the prices only: `save(true)` is called for price edits and fetches, `save(false)` for metal or unit changes. Editing a price by hand clears `lastSource` so the status line never credits a feed for a typed value.
 - **exchange-rate stamp**: the USD→ILS rate has its own `fxAt` / `fxFrom` (saved as `fxAt`, `fxFrom`), shown in the results as "USD → ILS rate used" and "Rate synced". Only a fetch that supplies the rate, or a hand edit of the rate field, changes them. `fxFrom` is `null` for a typed rate. Data saved before these fields existed falls back to the shared `updatedAt`/`source` in `load()`.
 - **live prices**:
@@ -31,7 +32,9 @@ A melt-value calculator for silver and gold coins and artifacts. You enter weigh
   - The `PLAUSIBLE` ranges discard bad feed values instead of writing them into fields.
   - The page fetches on load only when no prices are saved or they are more than 12 h old.
   - Fetching cannot work if the page is published as a claude.ai Artifact, because the Artifact CSP blocks all `fetch`.
-- **render**: one `render()` recomputes everything on every input. It also switches the purity hint, which legend is visible, and which pill is highlighted.
+- **lot**: saved under its own key, `silverGoldCalc.lot.v1` (`{items, offerPct}`), so a corrupt lot can't cost the saved prices. Items store what was entered (`metal, weight, unit, purity, qty, name, id`), never a value: every render re-prices them. `loadLot()` drops any item that fails `validItem()`. An unnamed item is named from its metal and fineness by `itemName()`. Tapping a line loads it into the calculator and sets `editingId`, which turns "Add to lot" into "Update in lot". Removing a line offers one-step Undo; Clear lot asks `confirm()` first. Copy summary writes plain text (lines, totals, offer, prices used) with `navigator.clipboard`, falling back to `execCommand("copy")`. Names are user text, so lot rows are built with `textContent`, never `innerHTML`.
+- **tabs**: `showTab()` toggles `#panel-calc` / `#panel-lot` with `hidden`. The Market prices panel sits below both panels because both depend on it. The active tab isn't saved.
+- **render**: one `render()` recomputes everything on every input and finishes with `renderLot()`, so a price fetch or edit re-prices the lot too. It also switches the purity hint, which legend is visible, and which pill is highlighted.
 
 ## Purity legends
 
