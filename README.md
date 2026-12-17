@@ -26,6 +26,13 @@ The **Lot** tab collects several pieces, silver and gold mixed, and shows the me
 - **Offer at** shows a percentage of the melt total, for example what a dealer pays (97 %) or an asking price (108 %). It is a separate line; the melt total itself never includes a premium.
 - **Copy summary** copies the lot as plain text, ready to paste into WhatsApp or a post.
 
+### Sharing
+
+Both tabs have **Share** and **Save image**. They draw a clean picture of the result or the lot (coins, values, the prices used and when), in the current light or dark theme.
+
+- **Share** opens the phone's share sheet with the picture and a text summary, for WhatsApp, Telegram, email and so on. Where a browser has no share sheet, the summary is copied instead.
+- **Save image** saves the picture as a PNG to your downloads.
+
 The button next to the title switches between **Auto** (follow the device's light/dark setting), **Light** and **Dark**. The choice is remembered in that browser.
 
 ### Market prices

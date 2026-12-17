@@ -10,7 +10,10 @@
   try {
     var t = localStorage.getItem("silverGoldCalc.theme");
     if (t === "light" || t === "dark") { document.documentElement.setAttribute("data-theme", t); }
-  } catch (e) { /* storage blocked: follow the device */ }
+    // Buttons wear the selected metal's colour; set it now so they don't flash silver.
+    var m = JSON.parse(localStorage.getItem("silverGoldCalc.v1") || "{}").metal;
+    if (m === "gold") { document.documentElement.setAttribute("data-metal", "gold"); }
+  } catch (e) { /* storage blocked or bad JSON: follow the device, silver */ }
 </script>
 <style>
   :root {
@@ -62,8 +65,18 @@
     --warn: #f08a5d;
   }
 
+  /* The selected metal's colour. Buttons, links, focus rings and the offer
+     slider follow it, so gold appears only while Gold is selected and silver
+     only while Silver is. render() sets data-metal; the <head> script sets it
+     before first paint. */
+  :root { --metal: var(--silver); --metal-bg: var(--silver-bg); }
+  :root[data-metal="gold"] { --metal: var(--accent); --metal-bg: var(--accent-bg); }
+
   * { box-sizing: border-box; }
 
+  /* Type scale: 12 meta, 13 labels and hints, 14 secondary, 16 body,
+     20 title, 32 figures. Weights: 400, 500, 600. Spacing on a 4px grid.
+     Radii: 4 tags, 8 controls, 12 cards, full for chips. */
   body {
     margin: 0;
     padding: 24px 16px 48px;
@@ -80,12 +93,12 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 18px;
+    margin-bottom: 16px;
   }
 
   h1 {
-    font-size: 19px;
-    font-weight: 650;
+    font-size: 20px;
+    font-weight: 600;
     letter-spacing: -0.01em;
     margin: 0;
   }
@@ -96,44 +109,44 @@
     flex: none;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 11px;
+    gap: 8px;
+    padding: 4px 12px;
     font-size: 13px;
-    font-weight: 550;
+    font-weight: 500;
     color: var(--muted);
     background: var(--card);
     border: 1px solid var(--line);
     border-radius: 999px;
   }
   button.theme-btn:hover { color: var(--text); border-color: var(--field-line); }
-  button.theme-btn svg { width: 15px; height: 15px; flex: none; }
+  button.theme-btn svg { width: 16px; height: 16px; flex: none; }
 
   .card {
     background: var(--card);
     border: 1px solid var(--line);
     border-radius: 12px;
     padding: 16px;
-    margin-bottom: 14px;
+    margin-bottom: 16px;
   }
 
   .label {
     display: block;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
+    font-size: 13px;
+    font-weight: 500;
     color: var(--muted);
-    margin-bottom: 7px;
+    margin-bottom: 8px;
   }
 
-  .row { margin-bottom: 14px; }
+  .row { margin-bottom: 16px; }
   .row:last-child { margin-bottom: 0; }
 
   input[type="number"], input[type="text"], select {
     width: 100%;
-    padding: 11px 12px;
+    height: 44px;
+    padding: 0 12px;
     font-size: 16px;
     font-family: inherit;
+    font-variant-numeric: tabular-nums;
     color: var(--text);
     background: var(--field);
     border: 1px solid var(--field-line);
@@ -141,23 +154,23 @@
     appearance: none;
   }
   input[type="number"]:focus, input[type="text"]:focus, select:focus {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--metal);
     outline-offset: -1px;
-    border-color: var(--accent);
+    border-color: var(--metal);
   }
   input.bad { border-color: var(--warn); }
 
-  .qty { display: flex; align-items: center; gap: 6px; }
+  .qty { display: flex; align-items: center; gap: 8px; }
   .qty input { width: 64px; flex: none; text-align: center; }
-  .qty .hint { margin: 0 0 0 6px; }
+  .qty .hint { margin: 0 0 0 4px; }
   /* Overrides the full-width app button style. */
   button.step {
-    width: 42px;
+    width: 44px;
     height: 44px;
     flex: none;
     padding: 0;
     font-size: 20px;
-    font-weight: 500;
+    font-weight: 400;
     line-height: 1;
     color: var(--text);
     background: var(--field);
@@ -167,25 +180,26 @@
 
   .pair { display: flex; gap: 8px; }
   .pair input { flex: 1 1 auto; min-width: 0; }
-  .pair select { flex: 0 0 106px; width: 106px; }
+  .pair select { flex: 0 0 108px; width: 108px; }
 
-  .seg { display: flex; gap: 6px; }
+  .seg { display: flex; gap: 8px; }
   .seg input { position: absolute; opacity: 0; pointer-events: none; }
   .seg label {
     flex: 1;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    padding: 10px 8px;
-    font-size: 15px;
-    font-weight: 550;
+    gap: 8px;
+    height: 44px;
+    font-size: 16px;
+    font-weight: 500;
     color: var(--muted);
     background: var(--field);
     border: 1px solid var(--field-line);
     border-radius: 8px;
     cursor: pointer;
     user-select: none;
+    transition: color .15s, background-color .15s, border-color .15s;
   }
   /* Each tag wears its own metal, so the selected one names the metal twice. */
   .seg input#m-silver:checked + label {
@@ -203,50 +217,52 @@
 
   /* The coins are drawn in their real metal colours in every theme; the
      unselected one is muted so the active metal still reads first. */
-  .coin { width: 18px; height: 18px; flex: none; }
+  .coin { width: 20px; height: 20px; flex: none; }
   .seg input:not(:checked) + label .coin { opacity: .55; }
 
-  .hint { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
   .hint.warn { color: var(--warn); }
 
   button {
     width: 100%;
-    padding: 11px 12px;
+    height: 44px;
+    padding: 0 12px;
     font-family: inherit;
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--accent);
-    background: var(--accent-bg);
-    border: 1px solid var(--accent);
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--metal);
+    background: var(--metal-bg);
+    border: 1px solid var(--metal);
     border-radius: 8px;
     cursor: pointer;
+    transition: color .15s, background-color .15s, border-color .15s;
   }
-  button:disabled { opacity: .55; cursor: default; }
-  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:active { transform: scale(.98); }
+  button:disabled { opacity: .5; cursor: default; transform: none; }
+  button:focus-visible { outline: 2px solid var(--metal); outline-offset: 2px; }
 
   /* One legend per metal, swapped on the toggle. [hidden] must beat display:flex. */
-  .legend { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 9px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
   .legend[hidden] { display: none; }
   .legend-title {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-size: 13px;
+    font-weight: 500;
     color: var(--muted);
-    margin-right: 2px;
+    margin-right: 4px;
   }
   button.pill {
     width: auto;
-    padding: 4px 9px;
-    font-size: 12.5px;
-    font-weight: 500;
+    height: 28px;
+    padding: 0 10px;
+    font-size: 13px;
+    font-weight: 400;
     color: var(--muted);
     background: transparent;
     border: 1px solid var(--field-line);
     border-radius: 999px;
   }
   button.pill b {
-    font-weight: 650;
+    font-weight: 600;
     color: var(--text);
     font-variant-numeric: tabular-nums;
   }
@@ -272,14 +288,14 @@
 
   details.card { padding: 0; }
   summary {
-    padding: 14px 16px;
+    padding: 16px;
     cursor: pointer;
     font-size: 14px;
     font-weight: 600;
     list-style: none;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
   }
   summary::-webkit-details-marker { display: none; }
   summary::after {
@@ -291,7 +307,7 @@
   details[open] summary::after { transform: rotate(180deg); }
   summary .sub { font-weight: 400; font-size: 12px; color: var(--muted); margin-left: auto; }
   .market-body { padding: 0 16px 16px; border-top: 1px solid var(--line); }
-  .market-body .row:first-child { margin-top: 14px; }
+  .market-body .row:first-child { margin-top: 16px; }
   #field-silver.active-field .label { color: var(--silver); }
   #field-gold.active-field .label { color: var(--accent); }
 
@@ -299,14 +315,14 @@
     background: var(--card);
     border: 1px solid var(--line);
     border-radius: 12px;
-    padding: 18px 16px;
+    padding: 20px 16px;
   }
   .money { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-  .money + .money { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
-  .money .cur { font-size: 12px; font-weight: 600; letter-spacing: 0.05em; color: var(--muted); }
+  .money + .money { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .money .cur { font-size: 13px; font-weight: 500; color: var(--muted); }
   .money .val {
-    font-size: 30px;
-    font-weight: 620;
+    font-size: 32px;
+    font-weight: 600;
     letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
     text-align: right;
@@ -316,16 +332,16 @@
 
   .breakdown {
     margin-top: 16px;
-    padding-top: 14px;
+    padding-top: 12px;
     border-top: 1px solid var(--line);
-    font-size: 13.5px;
+    font-size: 14px;
   }
   .breakdown div[hidden] { display: none; }
   .breakdown div {
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    padding: 3px 0;
+    padding: 4px 0;
   }
   .breakdown span:first-child { color: var(--muted); white-space: nowrap; }
   .breakdown span:last-child { font-variant-numeric: tabular-nums; text-align: right; }
@@ -335,93 +351,98 @@
     display: flex;
     gap: 4px;
     padding: 4px;
-    margin-bottom: 14px;
+    margin-bottom: 16px;
     background: var(--card);
     border: 1px solid var(--line);
-    border-radius: 10px;
-  }
-  button.tab {
-    flex: 1;
-    width: auto;
-    padding: 8px 10px;
-    font-size: 14px;
-    font-weight: 550;
-    color: var(--muted);
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: 7px;
-  }
-  button.tab[aria-selected="true"] {
-    color: var(--text);
-    background: var(--field);
-    border-color: var(--field-line);
+    border-radius: 12px;
   }
   /* The icons are line drawings in the tab's own text colour; --tab-fill is
      the tab's background, so overlapping coins hide the ones behind them. */
   button.tab {
     --tab-fill: var(--card);
+    flex: 1;
+    width: auto;
+    height: 40px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
+    gap: 8px;
+    padding: 0 12px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
   }
-  button.tab[aria-selected="true"] { --tab-fill: var(--field); }
-  .tab-icon { width: 17px; height: 17px; flex: none; }
-  .tab .count { font-weight: 400; color: var(--muted); }
+  button.tab:active { transform: none; }
+  button.tab[aria-selected="true"] {
+    --tab-fill: var(--field);
+    color: var(--text);
+    background: var(--field);
+    border-color: var(--field-line);
+  }
+  .tab-icon { width: 16px; height: 16px; flex: none; }
+  .tab .count { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-  .add-row { margin-top: 14px; }
+  .add-row { margin-top: 16px; }
   .add-row .hint:empty { display: none; }
   .hint[hidden] { display: none; }
   button.link {
     width: auto;
+    height: auto;
     padding: 0;
     font-size: inherit;
-    font-weight: 600;
-    color: var(--accent);
+    font-weight: 500;
+    color: var(--metal);
     background: none;
     border: 0;
     text-decoration: underline;
   }
-  #market { margin-top: 14px; }
+  #market { margin-top: 16px; }
 
   /* ---- lot ---- */
   .empty-title { margin: 0; font-size: 16px; font-weight: 600; }
-  .empty-state .hint { margin: 6px 0 14px; }
-  .lot-card { padding: 4px 10px; }
+  .empty-state .hint { margin: 8px 0 16px; }
+  .lot-card { padding: 4px 12px; }
   .lot-item { display: flex; align-items: stretch; border-top: 1px solid var(--line); }
   .lot-item:first-child { border-top: 0; }
   button.lot-open {
     flex: 1;
     min-width: 0;
     width: auto;
+    height: auto;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px 4px;
+    gap: 12px;
+    padding: 12px 4px;
     font-size: 14px;
     font-weight: 400;
     text-align: left;
     color: var(--text);
     background: transparent;
     border: 0;
-    border-radius: 6px;
+    border-radius: 8px;
   }
   button.lot-open:hover { background: var(--bg); }
-  .lot-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .lot-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lot-sub { font-size: 12px; color: var(--muted); }
+  button.lot-open:active { transform: none; }
+  .lot-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .lot-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lot-sub { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .lot-val {
     display: flex;
     flex-direction: column;
+    gap: 2px;
     text-align: right;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
   button.lot-del {
-    width: 34px;
+    width: 36px;
+    height: auto;
     flex: none;
     padding: 0;
-    font-size: 19px;
+    font-size: 20px;
     font-weight: 400;
     color: var(--muted);
     background: transparent;
@@ -431,29 +452,32 @@
   .tag {
     flex: none;
     padding: 2px 6px;
-    font-size: 11px;
-    font-weight: 650;
+    font-size: 12px;
+    font-weight: 600;
     border: 1px solid;
-    border-radius: 5px;
+    border-radius: 4px;
   }
   .tag.au { color: var(--accent); background: var(--accent-bg); border-color: var(--accent); }
   .tag.ag { color: var(--silver); background: var(--silver-bg); border-color: var(--silver); }
   .undo { margin: 0; padding: 8px 4px; border-top: 1px solid var(--line); }
   #lot-warn { margin-top: 12px; }
 
-  .offer { margin: 14px 0 0; }
-  .offer-row { display: flex; align-items: center; gap: 10px; }
+  .offer { margin: 16px 0 0; }
+  .offer-row { display: flex; align-items: center; gap: 12px; }
   .offer-row .label { margin: 0; white-space: nowrap; }
-  .offer-row input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); }
-  .offer-pct { min-width: 46px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .offer-out { margin-top: 10px; padding-top: 8px; }
+  .offer-row input[type="range"] { flex: 1; min-width: 0; accent-color: var(--metal); }
+  .offer-pct { min-width: 48px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .offer-out { margin-top: 12px; padding-top: 8px; }
 
-  .lot-actions { display: flex; gap: 8px; margin-top: 14px; }
+  .lot-actions { display: flex; gap: 8px; margin-top: 16px; }
   .lot-actions button { flex: 1; width: auto; }
+  .lot-actions + .lot-actions, .share-row { margin-top: 8px; }
+  button.with-icon { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn-icon { width: 16px; height: 16px; flex: none; }
   button.quiet { color: var(--muted); background: transparent; border-color: var(--field-line); }
   #lot-status:empty { display: none; }
 
-  footer { margin-top: 18px; font-size: 12px; color: var(--muted); text-align: center; }
+  footer { margin-top: 24px; font-size: 12px; color: var(--muted); text-align: center; }
 </style>
 </head>
 <body>
@@ -506,7 +530,7 @@
     <div class="row">
       <label class="label" for="weight">Weight</label>
       <div class="pair">
-        <input type="number" id="weight" inputmode="decimal" step="any" min="0" placeholder="e.g. 100">
+        <input type="number" id="weight" inputmode="decimal" step="any" min="0" placeholder="100">
         <select id="unit" aria-label="Weight unit">
           <option value="g">grams</option>
           <option value="ozt">troy oz</option>
@@ -521,13 +545,13 @@
         <button type="button" class="step" id="qty-down" aria-label="One fewer piece">&minus;</button>
         <input type="number" id="qty" inputmode="numeric" step="1" min="1" value="1">
         <button type="button" class="step" id="qty-up" aria-label="One more piece">+</button>
-        <span class="hint" id="qty-hint">Weight is for one piece.</span>
+        <span class="hint" id="qty-hint">Weight is per piece</span>
       </div>
     </div>
 
     <div class="row">
       <label class="label" for="purity">Purity &mdash; millesimal fineness</label>
-      <input type="number" id="purity" inputmode="decimal" step="any" min="1" max="1000" placeholder="e.g. 935">
+      <input type="number" id="purity" inputmode="decimal" step="any" min="1" max="1000" placeholder="935">
       <div class="hint" id="purity-hint">999 = fine &middot; 935, 925 = sterling-grade silver</div>
       <div class="legend" id="karat-legend" hidden>
         <span class="legend-title">Karat</span>
@@ -554,7 +578,7 @@
 
     <div class="row">
       <label class="label" for="name">Name &mdash; optional</label>
-      <input type="text" id="name" maxlength="60" autocomplete="off" placeholder="e.g. Sovereign">
+      <input type="text" id="name" maxlength="60" autocomplete="off" placeholder="Sovereign">
     </div>
   </div>
 
@@ -579,6 +603,10 @@
 
   <div class="add-row">
     <button type="button" id="add-lot">Add to lot</button>
+    <div class="lot-actions share-row">
+      <button type="button" class="quiet with-icon" id="calc-share"><svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="3.5" r="2"/><circle cx="4" cy="8" r="2"/><circle cx="12" cy="12.5" r="2"/><path d="M5.8 7l4.4-2.4M5.8 9l4.4 2.4"/></g></svg>Share</button>
+      <button type="button" class="quiet with-icon" id="calc-save"><svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5L8 10l3.5-3.5M2.5 11.5v2h11v-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Save image</button>
+    </div>
     <div class="hint" id="edit-note" hidden><span id="edit-text"></span> <button type="button" class="link" id="edit-stop">Stop editing</button></div>
     <div class="hint" id="add-hint" aria-live="polite"></div>
   </div>
@@ -626,7 +654,11 @@
       </div>
 
       <div class="lot-actions">
-        <button type="button" id="lot-copy">Copy summary</button>
+        <button type="button" class="with-icon" id="lot-share"><svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="3.5" r="2"/><circle cx="4" cy="8" r="2"/><circle cx="12" cy="12.5" r="2"/><path d="M5.8 7l4.4-2.4M5.8 9l4.4 2.4"/></g></svg>Share</button>
+        <button type="button" class="quiet with-icon" id="lot-save"><svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5L8 10l3.5-3.5M2.5 11.5v2h11v-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Save image</button>
+      </div>
+      <div class="lot-actions">
+        <button type="button" class="quiet" id="lot-copy">Copy summary</button>
         <button type="button" class="quiet" id="lot-clear">Clear lot</button>
       </div>
       <div class="hint" id="lot-status" aria-live="polite"></div>
@@ -638,15 +670,15 @@
     <div class="market-body">
       <div class="row" id="field-silver">
         <label class="label" for="spot-silver">Silver spot &mdash; USD / troy oz</label>
-        <input type="number" id="spot-silver" inputmode="decimal" step="any" min="0" placeholder="e.g. 31.50">
+        <input type="number" id="spot-silver" inputmode="decimal" step="any" min="0" placeholder="31.50">
       </div>
       <div class="row" id="field-gold">
         <label class="label" for="spot-gold">Gold spot &mdash; USD / troy oz</label>
-        <input type="number" id="spot-gold" inputmode="decimal" step="any" min="0" placeholder="e.g. 2650">
+        <input type="number" id="spot-gold" inputmode="decimal" step="any" min="0" placeholder="2650">
       </div>
       <div class="row">
         <label class="label" for="fx">USD &rarr; ILS rate</label>
-        <input type="number" id="fx" inputmode="decimal" step="any" min="0" placeholder="e.g. 3.70">
+        <input type="number" id="fx" inputmode="decimal" step="any" min="0" placeholder="3.70">
       </div>
       <div class="row">
         <button type="button" id="refresh">Fetch live prices</button>
@@ -762,6 +794,7 @@
    "field-silver", "field-gold", "market", "updated", "refresh", "fetch-status",
    "karat-legend", "silver-legend",
    "name", "add-lot", "add-hint", "edit-note", "edit-text", "edit-stop",
+   "calc-share", "calc-save", "lot-share", "lot-save",
    "tab-calc", "tab-lot", "panel-calc", "panel-lot", "lot-count", "lot-empty", "lot-filled",
    "lot-go-calc", "lot-list", "lot-undo", "lot-undo-text", "lot-undo-btn", "lot-usd", "lot-ils",
    "lot-warn", "lot-gold-row", "lot-gold", "lot-silver-row", "lot-silver", "lot-pieces",
@@ -877,7 +910,7 @@
   function showUpdated() {
     var d = lastUpdatedAt ? new Date(lastUpdatedAt) : null;
     el.updated.textContent = d && isFinite(d.getTime())
-      ? "updated " + d.toLocaleString()
+      ? "updated " + whenFmt(d)
       : "not set yet";
   }
 
@@ -957,7 +990,7 @@
     save(true);
     setStatus(taken === 3
       ? "Live from " + q.source
-      : "Only part of the data came through (" + q.source + ") — check the blank fields.", taken !== 3);
+      : "Only part of the data came through (" + q.source + ") — check the blank fields", taken !== 3);
   }
 
   function setStatus(text, isWarning) {
@@ -979,8 +1012,8 @@
             ? "The price feed returned figures that don't look right"
             : "Couldn't reach the price sources") +
           (kept
-            ? " — keeping the saved values below."
-            : " — enter the three values by hand."), true);
+            ? " — keeping the saved values below"
+            : " — enter the three values by hand"), true);
       })
       .then(function () { el.refresh.disabled = false; });
   }
@@ -998,6 +1031,7 @@
   // ---- render ----------------------------------------------------------
   function render() {
     var metal = currentMetal();
+    document.documentElement.setAttribute("data-metal", metal);
     var spotEl = metal === "gold" ? el["spot-gold"] : el["spot-silver"];
 
     el["field-silver"].className = "row" + (metal === "silver" ? " active-field" : "");
@@ -1009,7 +1043,7 @@
     if (purityBad) {
       el["purity-hint"].className = "hint warn";
       el["purity-hint"].textContent =
-        "Fineness runs from 1 to 1000 — sterling is 925, not 92.5 or 0.925.";
+        "Fineness runs from 1 to 1000 — sterling is 925, not 92.5 or 0.925";
     } else if (isFinite(purity)) {
       var name = metal === "gold"
         ? karatLabel(purity) || GOLD_NAMES[purity]
@@ -1021,8 +1055,8 @@
     } else {
       el["purity-hint"].className = "hint";
       el["purity-hint"].textContent = metal === "gold"
-        ? "Tap a karat below, or type the fineness stamped on the piece."
-        : "Tap a fineness below, or type what's stamped on the piece.";
+        ? "Tap a karat below, or type the fineness stamped on the piece"
+        : "Tap a fineness below, or type what's stamped on the piece";
     }
 
     el["karat-legend"].hidden = metal !== "gold";
@@ -1040,8 +1074,8 @@
     el.qty.className = qtyBad ? "bad" : "";
     el["qty-hint"].className = qtyBad ? "hint warn" : "hint";
     el["qty-hint"].textContent = qtyBad
-      ? "Use a whole number, 1 or more."
-      : "Weight is for one piece.";
+      ? "Use a whole number, 1 or more"
+      : "Weight is per piece";
     el["qty-down"].disabled = !qtyBad && qtyRaw <= 1;
 
     var r = compute({
@@ -1059,7 +1093,7 @@
     el["out-each"].textContent = r.usdEach === null
       ? "—"
       : usdFmt.format(r.usdEach) +
-        (r.ilsEach !== null ? "  /  " + ilsFmt.format(r.ilsEach) : "");
+        (r.ilsEach !== null ? " / " + ilsFmt.format(r.ilsEach) : "");
 
     setMoney(el["out-usd"], r.usd, usdFmt);
     setMoney(el["out-ils"], r.ils, ilsFmt);
@@ -1070,7 +1104,7 @@
     el["out-pergram"].textContent = r.usdPerGram === null
       ? "—"
       : usdFmt.format(r.usdPerGram) +
-        (r.ilsPerGram !== null ? "  /  " + ilsFmt.format(r.ilsPerGram) : "");
+        (r.ilsPerGram !== null ? " / " + ilsFmt.format(r.ilsPerGram) : "");
 
     var fx = num(el.fx);
     var fxValid = pos(fx) !== null;
@@ -1085,10 +1119,12 @@
     var editing = editingId !== null && findItem(editingId) >= 0;
     if (!editing) { editingId = null; }
     el["add-lot"].disabled = r.pureGrams === null;
+    // Sharing needs a priced result, not just a valid piece.
+    el["calc-share"].disabled = el["calc-save"].disabled = r.usd === null;
     el["add-lot"].textContent = editing ? "Update in lot" : "Add to lot";
     el["edit-note"].hidden = !editing;
     if (editing) {
-      el["edit-text"].textContent = "Editing “" + itemName(lot.items[findItem(editingId)]) + "” from your lot.";
+      el["edit-text"].textContent = "Editing “" + itemName(lot.items[findItem(editingId)]) + "” from your lot";
     }
 
     renderLot();
@@ -1220,8 +1256,8 @@
     el.qty.value = 1;
     render();
     var pieces = lastTotals ? lastTotals.pieces : 0;
-    el["add-hint"].textContent = verb + " “" + itemName(it) + "” — the lot now has " +
-      pieces + (pieces === 1 ? " piece." : " pieces.");
+    say(el["add-hint"], verb + " “" + itemName(it) + "” — the lot now has " +
+      pieces + (pieces === 1 ? " piece" : " pieces"));
   }
 
   function editItem(id) {
@@ -1249,7 +1285,7 @@
     lot.items.splice(i, 1);
     if (editingId === id) { editingId = null; }
     saveLot();
-    el["lot-undo-text"].textContent = "Removed “" + itemName(lastRemoved.item) + "”.";
+    el["lot-undo-text"].textContent = "Removed “" + itemName(lastRemoved.item) + "”";
     el["lot-undo"].hidden = false;
     el["lot-status"].textContent = "";
     render();
@@ -1356,9 +1392,9 @@
 
     var warn = "";
     if (t.unpriced.length) {
-      warn = "Add the " + t.unpriced.join(" and ") + " spot price under Market prices to total this lot.";
+      warn = "Add the " + t.unpriced.join(" and ") + " spot price under Market prices to total this lot";
     } else if (has && t.ils === null) {
-      warn = "Add the USD → ILS rate under Market prices for the shekel total.";
+      warn = "Add the USD → ILS rate under Market prices for the shekel total";
     }
     el["lot-warn"].textContent = warn;
     el["lot-warn"].hidden = !warn;
@@ -1425,11 +1461,344 @@
     el["tab-lot"].setAttribute("aria-selected", lotTab ? "true" : "false");
   }
 
+  // ---- share -----------------------------------------------------------
+  // Share and Save image draw a clean card on a <canvas> (no library, so the
+  // price feeds stay the only network requests) in the current theme's
+  // colours. Share hands the PNG plus a text summary to the device's share
+  // sheet; where files can't be shared it shares the text, and where there is
+  // no share sheet at all it copies the text instead.
+  var IMG_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  var IMG_W = 540;
+  var IMG_SCALE = 2;
+  var COIN_STOPS = {
+    gold: ["#fff4c2", "#e6b93f", "#a57414", "#8a5f0e"],
+    silver: ["#ffffff", "#cfd6dc", "#8b959e", "#6f7a84"]
+  };
+
+  function imageColors() {
+    var cs = getComputedStyle(document.documentElement);
+    var v = function (n) { return cs.getPropertyValue(n).trim(); };
+    return {
+      bg: v("--bg"), card: v("--card"), text: v("--text"), muted: v("--muted"), line: v("--line"),
+      gold: v("--accent"), goldBg: v("--accent-bg"), silver: v("--silver"), silverBg: v("--silver-bg")
+    };
+  }
+
+  function metalWord(m) { return m === "gold" ? "gold" : "silver"; }
+
+  function spotText(metal) {
+    var s = num(el[metal === "gold" ? "spot-gold" : "spot-silver"]);
+    return pos(s) !== null ? usdFmt.format(s) + "/oz" : "—";
+  }
+
+  function pricesDate() {
+    var d = lastUpdatedAt ? new Date(lastUpdatedAt) : null;
+    return d && isFinite(d.getTime()) ? "Prices as of " + whenFmt(d) : "";
+  }
+
+  // The calculator's piece and its priced result, or null.
+  function calcResult() {
+    var it = currentItem();
+    if (!it) { return null; }
+    var r = compute({
+      weight: it.weight, unit: it.unit, purity: it.purity, quantity: it.qty,
+      spot: num(el[it.metal === "gold" ? "spot-gold" : "spot-silver"]), fx: num(el.fx)
+    });
+    return r.usd === null ? null : { it: it, r: r };
+  }
+
+  function calcSpec() {
+    var c = calcResult();
+    if (!c) { return null; }
+    var it = c.it, r = c.r, rows = [];
+    if (it.qty > 1) { rows.push(["Per piece", moneyPair(r.usdEach, r.ilsEach)]); }
+    rows.push(["Pure " + metalWord(it.metal), g3.format(r.pureGrams) + " g · " + o4.format(r.pureOzt) + " ozt"]);
+    rows.push([it.metal === "gold" ? "Gold spot" : "Silver spot", spotText(it.metal)]);
+    if (pos(num(el.fx)) !== null) { rows.push(["USD → ILS", "₪" + num(el.fx).toFixed(4) + " per $1"]); }
+    return {
+      coins: [it.metal],
+      title: (it.qty > 1 ? it.qty + " × " : "") + itemName(it),
+      subtitle: weightText(it) + (it.qty > 1 ? " each" : "") + " · " + it.purity + "‰ " + metalWord(it.metal),
+      items: [],
+      totals: [["USD", r.usd === null ? "—" : usdFmt.format(r.usd)], ["ILS", r.ils === null ? "—" : ilsFmt.format(r.ils)]],
+      rows: rows,
+      footer: [pricesDate(), "Melt value of the metal content only"]
+    };
+  }
+
+  function calcSummary() {
+    var c = calcResult();
+    if (!c) { return ""; }
+    var it = c.it, r = c.r;
+    var out = [
+      it.qty + " × " + itemName(it) + " — " + weightText(it) + " each, " + it.purity + "‰ " + metalWord(it.metal),
+      "Melt value: " + moneyPair(r.usd, r.ils),
+      "Pure " + metalWord(it.metal) + ": " + g3.format(r.pureGrams) + " g (" + o4.format(r.pureOzt) + " ozt)"
+    ];
+    var p = [metalWord(it.metal) + " " + spotText(it.metal)];
+    if (pos(num(el.fx)) !== null) { p.push("$1 = ₪" + num(el.fx).toFixed(4)); }
+    var d = pricesDate();
+    out.push("Prices: " + p.join(" · ") + (d ? " · " + d.replace("Prices as of ", "") : ""));
+    return out.join("\n");
+  }
+
+  function lotSpec() {
+    var t = lastTotals;
+    if (!t || !lot.items.length) { return null; }
+    var coins = [], rows = [];
+    if (t.silverGrams) { coins.push("silver"); }
+    if (t.goldGrams) { coins.push("gold"); }
+    var items = lot.items.map(function (it, i) {
+      return {
+        metal: it.metal,
+        name: (it.qty > 1 ? it.qty + " × " : "") + itemName(it),
+        sub: weightText(it) + " · " + it.purity + "‰" + (it.qty > 1 ? " · each" : ""),
+        usd: t.lines[i].usd === null ? "—" : usdFmt.format(t.lines[i].usd),
+        ils: t.lines[i].ils === null ? "" : ilsFmt.format(t.lines[i].ils)
+      };
+    });
+    if (t.goldGrams) { rows.push(["Pure gold", g3.format(t.goldGrams) + " g · " + o4.format(t.goldGrams / GRAMS_PER_TROY_OZ) + " ozt"]); }
+    if (t.silverGrams) { rows.push(["Pure silver", g3.format(t.silverGrams) + " g · " + o4.format(t.silverGrams / GRAMS_PER_TROY_OZ) + " ozt"]); }
+    if (lot.offerPct !== 100 && t.usd !== null) {
+      var k = lot.offerPct / 100;
+      rows.push(["At " + lot.offerPct + "% of melt", moneyPair(t.usd * k, t.ils === null ? null : t.ils * k)]);
+    }
+    if (t.goldGrams) { rows.push(["Gold spot", spotText("gold")]); }
+    if (t.silverGrams) { rows.push(["Silver spot", spotText("silver")]); }
+    if (pos(num(el.fx)) !== null) { rows.push(["USD → ILS", "₪" + num(el.fx).toFixed(4) + " per $1"]); }
+    return {
+      coins: coins,
+      title: "Lot",
+      subtitle: t.pieces + (t.pieces === 1 ? " piece" : " pieces"),
+      items: items,
+      totals: [["USD · melt total", t.usd === null ? "—" : usdFmt.format(t.usd)],
+               ["ILS · melt total", t.ils === null ? "—" : ilsFmt.format(t.ils)]],
+      rows: rows,
+      footer: [pricesDate(), "Melt value of the metal content only"]
+    };
+  }
+
+  function drawCoin(ctx, cx, cy, r, metal) {
+    var s = COIN_STOPS[metal];
+    var g = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.4, 0, cx - r * 0.3, cy - r * 0.4, r * 1.5);
+    g.addColorStop(0, s[0]);
+    g.addColorStop(0.45, s[1]);
+    g.addColorStop(1, s[2]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.lineWidth = r / 9;
+    ctx.strokeStyle = s[3];
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.setLineDash([r * 0.11, r * 0.12]);
+    ctx.arc(cx, cy, r * 0.69, 0, Math.PI * 2);
+    ctx.lineWidth = r / 11;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // Lays the card out top to bottom and returns its height. With paint false
+  // it only measures, so the canvas can be sized before the real pass.
+  function drawSpec(ctx, spec, c, paint) {
+    var M = 16, P = 28;
+    var x0 = M + P, x1 = IMG_W - M - P, w = x1 - x0;
+    var y = M + P;
+
+    function setFont(size, weight) { ctx.font = weight + " " + size + "px " + IMG_FONT; }
+    function fit(s, maxW) {
+      if (ctx.measureText(s).width <= maxW) { return s; }
+      while (s.length > 1 && ctx.measureText(s + "…").width > maxW) { s = s.slice(0, -1); }
+      return s + "…";
+    }
+    function text(s, x, baseline, size, weight, color, align, maxW) {
+      setFont(size, weight);
+      if (maxW) { s = fit(s, maxW); }
+      if (paint) {
+        ctx.fillStyle = color;
+        ctx.textAlign = align || "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(s, x, baseline);
+      }
+      return ctx.measureText(s).width;
+    }
+    function rule() {
+      if (paint) { ctx.fillStyle = c.line; ctx.fillRect(x0, y, w, 1); }
+    }
+
+    if (paint) {
+      var H = ctx.canvas.height / IMG_SCALE;
+      ctx.fillStyle = c.bg;
+      ctx.fillRect(0, 0, IMG_W, H);
+      roundRect(ctx, M + 0.5, M + 0.5, IMG_W - 2 * M - 1, H - 2 * M - 1, 16);
+      ctx.fillStyle = c.card;
+      ctx.fill();
+      ctx.strokeStyle = c.line;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    // Header: the coins, then the title and subtitle.
+    var coinR = 16, coinsW = coinR * 2 + (spec.coins.length - 1) * 20;
+    if (paint) {
+      spec.coins.forEach(function (m, i) { drawCoin(ctx, x0 + coinR + i * 20, y + coinR + 2, coinR, m); });
+    }
+    var tx = x0 + coinsW + 12;
+    text(spec.title, tx, y + 16, 18, 600, c.text, "left", x1 - tx);
+    text(spec.subtitle, tx, y + 36, 13, 400, c.muted, "left", x1 - tx);
+    y += 56;
+
+    // Lot lines.
+    if (spec.items.length) {
+      rule();
+      y += 8;
+      spec.items.forEach(function (it, i) {
+        if (i) { rule(); }
+        var top = y + 8;
+        var gold = it.metal === "gold";
+        if (paint) {
+          roundRect(ctx, x0 + 0.5, top + 4.5, 31, 21, 4);
+          ctx.fillStyle = gold ? c.goldBg : c.silverBg;
+          ctx.fill();
+          ctx.strokeStyle = gold ? c.gold : c.silver;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        text(gold ? "Au" : "Ag", x0 + 16, top + 20, 12, 600, gold ? c.gold : c.silver, "center");
+        var usdW = text(it.usd, x1, top + 15, 15, 500, c.text, "right");
+        text(it.ils, x1, top + 33, 12, 400, c.muted, "right");
+        var nameMax = x1 - usdW - 16 - (x0 + 44);
+        text(it.name, x0 + 44, top + 15, 15, 500, c.text, "left", nameMax);
+        text(it.sub, x0 + 44, top + 33, 12, 400, c.muted, "left", nameMax);
+        y += 48;
+      });
+      y += 8;
+    }
+
+    // Totals: the big figures.
+    rule();
+    y += 4;
+    spec.totals.forEach(function (row, i) {
+      if (i) { rule(); }
+      text(row[0], x0, y + 38, 13, 500, c.muted, "left");
+      text(row[1], x1, y + 40, 32, 600, c.text, "right");
+      y += 56;
+    });
+
+    // Breakdown rows.
+    rule();
+    y += 12;
+    spec.rows.forEach(function (row) {
+      var vw = text(row[1], x1, y + 18, 14, 400, c.text, "right");
+      text(row[0], x0, y + 18, 14, 400, c.muted, "left", w - vw - 16);
+      y += 26;
+    });
+
+    // Footer.
+    y += 12;
+    spec.footer.forEach(function (line) {
+      if (!line) { return; }
+      text(line, x0, y + 14, 12, 400, c.muted, "left", w);
+      y += 18;
+    });
+
+    return y + P + M - 4;
+  }
+
+  function renderImage(spec) {
+    var colors = imageColors();
+    var canvas = document.createElement("canvas");
+    var h = Math.ceil(drawSpec(canvas.getContext("2d"), spec, colors, false));
+    canvas.width = IMG_W * IMG_SCALE;
+    canvas.height = h * IMG_SCALE;
+    var ctx = canvas.getContext("2d");
+    ctx.scale(IMG_SCALE, IMG_SCALE);
+    drawSpec(ctx, spec, colors, true);
+    return canvas;
+  }
+
+  // Built synchronously from a data URL, so navigator.share() still runs
+  // inside the tap that asked for it.
+  function dataUrlBlob(url) {
+    var bin = atob(url.split(",")[1]);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) { bytes[i] = bin.charCodeAt(i); }
+    return new Blob([bytes], { type: "image/png" });
+  }
+
+  function imageFileName(kind) {
+    var d = new Date();
+    var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    return (kind === "lot" ? "lot" : "melt-value") + "-" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + ".png";
+  }
+
+  function shareParts(kind) {
+    var isLot = kind === "lot";
+    return {
+      spec: isLot ? lotSpec() : calcSpec(),
+      text: isLot ? lotSummary() : calcSummary(),
+      status: isLot ? el["lot-status"] : el["add-hint"]
+    };
+  }
+
+  function say(node, msg, warn) {
+    node.className = warn ? "hint warn" : "hint";
+    node.textContent = msg;
+  }
+
+  function shareResult(kind) {
+    var p = shareParts(kind);
+    if (!p.spec) { return; }
+    var file = null;
+    try {
+      file = new File([dataUrlBlob(renderImage(p.spec).toDataURL("image/png"))], imageFileName(kind), { type: "image/png" });
+    } catch (e) { file = null; }
+    say(p.status, "");
+    var failed = function (err) {
+      if (err && err.name === "AbortError") { return; }  // the share sheet was closed
+      say(p.status, "Couldn't share — try Save image instead", true);
+    };
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: p.spec.title, text: p.text }).catch(failed);
+    } else if (navigator.share) {
+      navigator.share({ title: p.spec.title, text: p.text }).catch(failed);
+    } else {
+      copyText(p.text).then(function () {
+        say(p.status, "This browser can't open a share sheet, so the summary was copied instead");
+      }, function () {
+        say(p.status, "This browser can't share or copy — use Save image", true);
+      });
+    }
+  }
+
+  function saveResultImage(kind) {
+    var p = shareParts(kind);
+    if (!p.spec) { return; }
+    var a = document.createElement("a");
+    a.href = renderImage(p.spec).toDataURL("image/png");
+    a.download = imageFileName(kind);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    say(p.status, "Saved " + a.download + " to your downloads");
+  }
+
   // ---- wiring ----------------------------------------------------------
   // Any change to the piece clears the last "Added ..." message, which no
   // longer describes what is on screen.
   function onCalcInput() {
-    el["add-hint"].textContent = "";
+    say(el["add-hint"], "");
     render();
   }
 
@@ -1457,6 +1826,10 @@
   el["tab-lot"].addEventListener("click", function () { el["lot-status"].textContent = ""; showTab("lot"); });
   el["lot-go-calc"].addEventListener("click", function () { showTab("calc"); });
   el["lot-undo-btn"].addEventListener("click", undoRemove);
+  el["calc-share"].addEventListener("click", function () { shareResult("calc"); });
+  el["calc-save"].addEventListener("click", function () { saveResultImage("calc"); });
+  el["lot-share"].addEventListener("click", function () { shareResult("lot"); });
+  el["lot-save"].addEventListener("click", function () { saveResultImage("lot"); });
   el["lot-clear"].addEventListener("click", clearLot);
   el.offer.addEventListener("input", function () {
     var v = Math.round(num(el.offer));
@@ -1470,7 +1843,7 @@
       el["lot-status"].textContent = "Copied. Paste it anywhere.";
     }, function () {
       el["lot-status"].className = "hint warn";
-      el["lot-status"].textContent = "This browser wouldn't allow copying.";
+      el["lot-status"].textContent = "This browser wouldn't allow copying";
     });
   });
   el["qty-down"].addEventListener("click", function () { stepQty(-1); });
@@ -1486,7 +1859,7 @@
       }
       render();
       save(true);
-      setStatus("Entered by hand and saved on this device.", false);
+      setStatus("Entered by hand and saved on this device", false);
     });
   });
   el.refresh.addEventListener("click", refresh);
@@ -1565,9 +1938,9 @@
   if (!anyPrice() || hoursSinceUpdate() > 12) {
     refresh();
   } else if (lastSource) {
-    setStatus("Live from " + lastSource + ", saved on this device.", false);
+    setStatus("Live from " + lastSource + ", saved on this device", false);
   } else {
-    setStatus("Entered by hand and saved on this device.", false);
+    setStatus("Entered by hand and saved on this device", false);
   }
 
   // Exposed for console spot-checks of the arithmetic.
